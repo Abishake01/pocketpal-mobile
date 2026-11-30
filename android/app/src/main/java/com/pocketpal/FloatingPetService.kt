@@ -129,7 +129,7 @@ class FloatingPetService : Service(), OverlayWindowManager.Listener, ScreenState
         NativeEventBridge.emit("characterPositionChanged") { putDouble("x", xFraction.toDouble()); putDouble("y", yFraction.toDouble()) }
 
     // ---- ScreenStateReceiver.Callback: hide while screen is off or locked; animation pauses with it ----
-    override fun onScreenOff() = overlay?.setVisible(false)
+    override fun onScreenOff() { overlay?.setVisible(false) }
     override fun onScreenOn(locked: Boolean) { if (!locked) overlay?.setVisible(true) }
-    override fun onUserPresent() = overlay?.setVisible(true)
+    override fun onUserPresent() { overlay?.setVisible(true) }
 }

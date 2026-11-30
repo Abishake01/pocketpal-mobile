@@ -43,6 +43,7 @@ class KawaiiRenderer(private val id: String) : CharRenderer {
     private val rect = RectF()
     private val mtx = Matrix()
     private val fx = Fx()
+    private val sideLimbs = SideLimbPainter()
     private val sp = spec(id)
     private val kid = if (id in setOf("cat", "panda", "penguin", "dragon", "robot", "bunny", "dino", "astronaut")) id else "cat"
 
@@ -93,6 +94,122 @@ class KawaiiRenderer(private val id: String) : CharRenderer {
                 if (kid == "cat" || kid == "bunny") { ell(ex, ey + 0.012f, 0.022f, 0.018f); fillPath(sp.accent) }
             } else { ell(ex + side * 0.012f, ey + 0.012f, th * 0.72f, th * 0.5f); fillOut(color) }
         }
+
+        // ---- side view (profile facing +x; the canvas is mirrored for -x). Used while WALK. ----
+        fun side() {
+            val st = SideView.stride(t)
+            cv.translate(0f, st.bob * u); cv.rotate(0.05f * 180f / PI.toFloat())
+            val wagS = sin(t * 5f) * 0.08f
+            val limbC = if (kid == "penguin") sp.body else sp.limb
+            val foot = when (kid) { "penguin" -> c("#FFB347"); "panda" -> c("#2E2E3A"); "astronaut" -> c("#FF9E4A"); else -> sp.limb }
+            val cx = 0.04f; val cyH = -0.14f; val rH = 0.33f
+            when (kid) {
+                "cat" -> {
+                    path.reset(); path.moveTo(-0.12f * u, 0.4f * u); path.cubicTo(-0.34f * u, 0.44f * u, -0.46f * u, (0.2f + wagS) * u, -0.34f * u, (0.06f + wagS) * u)
+                    strokePath(0.1f * u + out * 2, sp.line); strokePath(0.1f * u, sp.body)
+                    strokeP.pathEffect = DashPathEffect(floatArrayOf(0.035f * u, 0.06f * u), 0f); strokeP.color = c("#E8C9A3"); strokeP.strokeWidth = 0.1f * u; cv.drawPath(path, strokeP); strokeP.pathEffect = null
+                }
+                "dragon" -> {
+                    path.reset(); path.moveTo(-0.1f * u, 0.42f * u); path.quadTo(-0.38f * u, (0.48f + wagS) * u, -0.42f * u, (0.3f + wagS) * u)
+                    strokePath(0.1f * u + out * 2, sp.line); strokePath(0.1f * u, sp.body)
+                    tri(-0.38f, 0.32f + wagS, -0.5f, 0.22f + wagS, -0.44f, 0.38f + wagS); fillOut(sp.accent)
+                    cv.save(); cv.translate(-0.1f * u, 0.18f * u); cv.rotate((-0.5f + sin(t * 6f) * 0.25f) * 180f / PI.toFloat())
+                    path.reset(); path.moveTo(0f, 0f); path.quadTo(-0.2f * u, -0.22f * u, -0.34f * u, -0.04f * u); path.quadTo(-0.2f * u, 0f, -0.12f * u, 0.1f * u); path.close(); fillOut(c("#F4A6C8")); cv.restore()
+                }
+                "dino" -> {
+                    path.reset(); path.moveTo(-0.1f * u, 0.4f * u); path.quadTo(-0.38f * u, 0.5f * u, -0.46f * u, (0.3f + wagS) * u)
+                    strokePath(0.13f * u + out * 2, sp.line); strokePath(0.13f * u, sp.body)
+                    for (p2 in arrayOf(floatArrayOf(-0.2f, 0.44f), floatArrayOf(-0.32f, 0.42f), floatArrayOf(-0.4f, 0.34f))) { tri(p2[0] - 0.03f, p2[1], p2[0] - 0.01f, p2[1] - 0.07f, p2[0] + 0.03f, p2[1] - 0.01f); fillOut(sp.accent, out * 0.8f) }
+                }
+                "bunny" -> { ell(-0.2f, 0.4f, 0.07f, 0.07f); fillOut(Color.WHITE) }
+                "astronaut" -> { rrect(-0.27f, 0.1f, 0.2f, 0.3f, 0.06f); fillOut(c("#C9D3E3")) }
+            }
+            sideLimbs.draw(cv, -0.05f * u, 0.43f * u, st.legF, 0.125f * u, 0.115f * u, SideView.shade(foot, 0.82f), false, sp.line, out, st.liftF * u)
+            sideLimbs.draw(cv, -0.02f * u, 0.22f * u, st.armF, 0.17f * u, 0.1f * u, SideView.shade(limbC, 0.82f), true, sp.line, out, 0f)
+
+            // body
+            ell(0f, 0.27f, 0.18f, 0.21f); fillOut(sp.body)
+            cv.save(); ell(0f, 0.27f, 0.18f, 0.21f); cv.clipPath(path)
+            fillP.shader = RadialGradient(-0.05f * u, 0.15f * u, 0.24f * u, intArrayOf(Color.argb(90, 255, 255, 255), Color.argb(26, 0, 0, 0)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+            cv.drawRect(-0.3f * u, 0f, 0.3f * u, 0.6f * u, fillP); fillP.shader = null; cv.restore()
+            when (kid) {
+                "penguin" -> { ell(0.06f, 0.3f, 0.1f, 0.17f); fillPath(Color.WHITE) }
+                "dragon", "dino" -> { ell(0.06f, 0.3f, 0.09f, 0.15f); fillPath(sp.belly) }
+                "cat", "bunny" -> { ell(0.07f, 0.31f, 0.08f, 0.13f); fillPath(sp.belly) }
+                "robot" -> { rrect(0f, 0.2f, 0.15f, 0.15f, 0.04f); fillPath(sp.belly); strokePath(out * 0.7f); ell(0.075f, 0.275f, 0.03f, 0.03f); fillPath(sp.accent) }
+                "astronaut" -> { rrect(0.02f, 0.2f, 0.13f, 0.14f, 0.03f); fillPath(c("#8FA6C9")); strokePath(out * 0.7f); line(-0.17f, 0.4f, 0.17f, 0.4f, 0.05f * u, sp.accent) }
+            }
+
+            // head parts behind the head
+            when (kid) {
+                "cat" -> for (dx in floatArrayOf(0.1f, -0.1f)) {
+                    tri(cx + dx - 0.12f, -0.3f, cx + dx - 0.04f, -0.62f, cx + dx + 0.12f, -0.4f); fillOut(if (dx > 0) SideView.shade(sp.body, 0.9f) else sp.body)
+                    if (dx < 0) { tri(cx + dx - 0.07f, -0.34f, cx + dx - 0.03f, -0.54f, cx + dx + 0.06f, -0.41f); fillPath(sp.accent) }
+                }
+                "panda" -> { ell(cx + 0.12f, -0.45f, 0.095f, 0.095f); fillOut(c("#1C1C26")); ell(cx - 0.1f, -0.43f, 0.105f, 0.105f); fillOut(c("#2E2E3A")) }
+                "bunny" -> for (e in arrayOf(floatArrayOf(0.06f, -0.55f, 0.92f), floatArrayOf(-0.04f, -0.75f, 1f))) {
+                    cv.save(); cv.translate((cx + e[0]) * u, -0.42f * u); cv.rotate(e[1] * 180f / PI.toFloat())
+                    rect.set(-0.075f * u, (-0.13f - 0.17f) * u, 0.075f * u, (-0.13f + 0.17f) * u); path.reset(); path.addOval(rect, Path.Direction.CW); fillOut(SideView.shade(sp.body, e[2]))
+                    rect.set(-0.035f * u, (-0.12f - 0.12f) * u, 0.035f * u, (-0.12f + 0.12f) * u); path.reset(); path.addOval(rect, Path.Direction.CW); fillPath(sp.accent)
+                    cv.restore()
+                }
+                "dragon" -> { tri(cx + 0.02f, -0.38f, cx + 0.04f, -0.62f, cx + 0.16f, -0.42f); fillOut(c("#EFD79A")); tri(cx - 0.12f, -0.36f, cx - 0.1f, -0.6f, cx + 0.02f, -0.4f); fillOut(c("#FFE3A6")) }
+                "dino" -> for (x in floatArrayOf(-0.14f, 0.02f, 0.18f)) { tri(cx + x - 0.06f, -0.4f, cx + x, -0.55f, cx + x + 0.06f, -0.4f); fillOut(sp.accent) }
+                "robot" -> { line(cx, -0.4f, cx, -0.56f, 0.032f * u, sp.line); ell(cx, -0.59f, 0.04f, 0.04f); fillOut(c("#FF6B6B")) }
+                "astronaut" -> { ell(cx, cyH, rH + 0.035f, rH + 0.035f); fillOut(c("#E3EAF5")) }
+            }
+            // head
+            fun headShape() { if (kid == "robot") rrect(cx - 0.3f, -0.43f, 0.62f, 0.5f, 0.17f) else ell(cx, cyH, rH, rH) }
+            headShape(); fillOut(sp.body)
+            cv.save(); headShape(); cv.clipPath(path)
+            fillP.shader = RadialGradient((cx - 0.1f) * u, -0.26f * u, rH * u * 1.2f, intArrayOf(Color.argb(115, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(30, 0, 0, 0)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+            cv.drawRect(-0.4f * u, -0.5f * u, 0.5f * u, 0.3f * u, fillP); fillP.shader = null
+            if (kid == "cat") for (x in floatArrayOf(-0.04f, 0.03f, 0.1f)) line(cx + x, -0.46f, cx + x, -0.38f, 0.03f * u, c("#E8C9A3"))
+            if (kid == "penguin") { ell(cx + 0.12f, -0.07f, 0.17f, 0.2f); fillPath(Color.WHITE) }
+            cv.restore()
+            headShape(); strokePath(out)
+
+            // face: near eye at the front, far eye half hidden at the edge
+            val ex = if (kid == "astronaut") cx + 0.2f else cx + 0.12f; val ey = cyH + 0.04f
+            when (kid) {
+                "panda" -> { ell(ex, ey, 0.085f, 0.1f, 0.3f); fillPath(c("#2E2E3A")) }
+                "robot" -> { rrect(cx - 0.02f, -0.35f, 0.32f, 0.34f, 0.12f); fillPath(c("#1F2A44")); strokePath(out * 0.8f) }
+                "astronaut" -> {
+                    ell(cx + 0.1f, cyH + 0.01f, 0.21f, 0.23f)
+                    fillP.shader = LinearGradient(0f, (cyH - 0.2f) * u, 0f, (cyH + 0.25f) * u, c("#3C4F86"), c("#1A2447"), Shader.TileMode.CLAMP); cv.drawPath(path, fillP); fillP.shader = null; strokePath(out)
+                }
+                "dragon" -> { ell(cx + 0.3f, -0.04f, 0.085f, 0.065f); fillPath(c("#B6F0D2")); strokePath(out * 0.8f); ell(cx + 0.34f, -0.06f, 0.01f, 0.012f); fillPath(sp.line) }
+                "dino" -> { ell(cx + 0.3f, -0.03f, 0.1f, 0.075f); fillPath(c("#D6F3A4")); strokePath(out * 0.8f); ell(cx + 0.35f, -0.05f, 0.01f, 0.013f); fillPath(sp.line) }
+            }
+            fun eye(x: Float, w: Float, h: Float, clipHead: Boolean) {
+                cv.save(); if (clipHead) { headShape(); cv.clipPath(path) }
+                ell(x, ey, w, h); fillPath(sp.eye)
+                ell(x - 0.02f * (w / 0.07f), ey - 0.03f * (h / 0.092f), 0.026f * (w / 0.07f), 0.03f * (h / 0.092f)); fillPath(Color.WHITE)
+                ell(x + 0.022f * (w / 0.07f), ey + 0.03f * (h / 0.092f), 0.012f, 0.013f); fillPath(Color.WHITE); cv.restore()
+            }
+            if (blink) { path.reset(); path.moveTo((ex - 0.055f) * u, ey * u); path.quadTo(ex * u, (ey + 0.05f) * u, (ex + 0.055f) * u, ey * u); strokePath(0.028f * u, sp.eye) }
+            else { eye(ex + 0.15f, 0.045f, 0.075f, true); eye(ex, 0.07f, 0.092f, false) }
+            if (kid != "robot") { ell(ex + 0.06f, ey + 0.08f, 0.05f, 0.032f); fillPath(Color.argb(140, 255, 140, 165)) }
+            val nx = cx + rH - 0.005f; val ny = ey + 0.07f
+            if (kid == "cat" || kid == "bunny") { tri(nx - 0.02f, ny - 0.035f, nx + 0.03f, ny - 0.012f, nx - 0.02f, ny + 0.01f); fillPath(sp.accent); strokePath(0.012f * u) }
+            if (kid == "panda") { ell(nx - 0.01f, ny - 0.02f, 0.032f, 0.026f); fillPath(c("#2E2E3A")) }
+            if (kid == "penguin") { tri(nx - 0.04f, ey, nx - 0.04f, ey + 0.1f, nx + 0.1f, ey + 0.05f); fillOut(sp.accent, out * 0.8f) }
+            if (kid != "penguin") {
+                val mc = when (kid) { "robot" -> sp.eye; "astronaut" -> Color.WHITE; else -> sp.line }
+                path.reset(); path.moveTo((nx - 0.06f) * u, (ny + 0.045f) * u); path.quadTo((nx - 0.03f) * u, (ny + 0.085f) * u, nx * u, (ny + 0.045f) * u); strokePath(0.02f * u, mc)
+            }
+            if (kid == "cat") for (dy in floatArrayOf(-0.012f, 0.018f)) line(nx - 0.04f, ny + dy, nx + 0.11f, ny - 0.01f + dy * 2.2f, 0.011f * u, Color.argb(140, 107, 74, 74))
+            if (kid == "astronaut") {
+                cv.save(); ell(cx + 0.1f, cyH + 0.01f, 0.21f, 0.23f); cv.clipPath(path)
+                rect.set((cx - 0.11f) * u, (cyH - 0.14f) * u, (cx + 0.07f) * u, (cyH - 0.06f) * u); path.reset(); path.addOval(rect, Path.Direction.CW)
+                fillP.color = Color.argb(72, 255, 255, 255); cv.drawPath(path, fillP); cv.restore()
+            }
+            sideLimbs.draw(cv, 0.05f * u, 0.43f * u, st.legN, 0.125f * u, 0.115f * u, foot, false, sp.line, out, st.liftN * u)
+            sideLimbs.draw(cv, 0.02f * u, 0.22f * u, st.armN, 0.17f * u, 0.1f * u, limbC, true, sp.line, out, 0f)
+        }
+        val (isSide, sxTurn) = SideView.of(sm.previous, sm.current, sm.blend)
+        if (sxTurn < 1f) cv.scale(sxTurn, 1f)
+        if (isSide) { side(); cv.restore(); return }
 
         // ---- behind the body ----
         when (kid) {

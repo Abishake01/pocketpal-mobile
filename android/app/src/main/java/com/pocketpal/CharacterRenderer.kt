@@ -43,6 +43,9 @@ class CharacterRenderer : CharRenderer {
         c.rotate(pose.tilt)
         c.scale(1f, pose.squash)
         stroke.strokeCap = Paint.Cap.ROUND; stroke.strokeJoin = Paint.Join.ROUND
+        val (side, sxTurn) = SideView.of(sm.previous, sm.current, sm.blend)
+        if (sxTurn < 1f) c.scale(sxTurn, 1f)
+        if (side) { drawSide(c, u, t); c.restore(); return }
 
         for (s in intArrayOf(-1, 1)) limb(c, s * 0.085f * u, 0.36f * u, if (s < 0) pose.legL else pose.legR, 0.2f * u, s, blue, 0.1f * u, u, false)
         for (s in intArrayOf(-1, 1)) limb(c, s * 0.19f * u, 0.17f * u, if (s < 0) pose.armL else pose.armR, 0.26f * u, s, red, 0.085f * u, u, true)
@@ -185,5 +188,43 @@ class CharacterRenderer : CharRenderer {
         if (fist) path.addCircle(ex, ey, thick * 0.78f, Path.Direction.CW)
         else { oval.set(ex + side * thick * 0.18f - thick * 0.78f, ey + thick * 0.35f - thick * 0.55f, ex + side * thick * 0.18f + thick * 0.78f, ey + thick * 0.35f + thick * 0.55f); path.addOval(oval, Path.Direction.CW) }
         outline(c, u, path, red)
+    }
+
+    // ---------------------------------------------------------------- side view
+    private val sideLimbs = SideLimbPainter()
+
+    private fun drawSide(c: Canvas, u: Float, t: Float) {
+        val st = SideView.stride(t); val out = 0.028f * u
+        c.translate(0f, st.bob * u); c.rotate(0.05f * 180f / PI.toFloat())
+        sideLimbs.draw(c, -0.03f * u, 0.4f * u, st.legF, 0.2f * u, 0.1f * u, SideView.shade(blue, 0.8f), false, ink, out, st.liftF * u)
+        sideLimbs.draw(c, -0.02f * u, 0.21f * u, st.armF, 0.26f * u, 0.085f * u, SideView.shade(red, 0.8f), true, ink, out, 0f)
+        // torso (narrow in profile)
+        path.reset(); path.moveTo(-0.13f * u, 0.12f * u); path.quadTo(0f, 0.07f * u, 0.14f * u, 0.12f * u)
+        path.lineTo(0.1f * u, 0.42f * u); path.quadTo(0f, 0.46f * u, -0.1f * u, 0.42f * u); path.close()
+        fill.shader = null; fill.style = Paint.Style.FILL; fill.color = red; c.drawPath(path, fill)
+        c.save(); c.clipPath(path)
+        fill.color = blue; c.drawRect(-0.3f * u, 0.3f * u, 0.3f * u, 0.5f * u, fill)
+        stroke.style = Paint.Style.STROKE; stroke.color = red2; stroke.strokeWidth = 0.012f * u
+        for (x in floatArrayOf(-0.05f, 0.02f, 0.08f)) c.drawLine(x * u, 0.08f * u, x * 1.4f * u, 0.46f * u, stroke)
+        c.restore()
+        stroke.color = ink; stroke.strokeWidth = out; c.drawPath(path, stroke)
+        fill.color = ink; oval.set(0.03f * u, 0.168f * u, 0.07f * u, 0.232f * u); c.drawOval(oval, fill)
+        // head: slightly forward, eyes toward the front, far eye half hidden
+        val cx = 0.04f * u; val cy = -0.15f * u; val r = 0.31f * u
+        fill.color = red; c.drawCircle(cx, cy, r, fill)
+        c.save(); path.reset(); path.addCircle(cx, cy, r, Path.Direction.CW); c.clipPath(path)
+        fill.shader = RadialGradient(cx - 0.08f * u, cy - 0.1f * u, r * 1.4f, intArrayOf(Color.argb(46, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(72, 90, 0, 10)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(cx - r, cy - r, cx + r, cy + r, fill); fill.shader = null
+        stroke.color = red2; stroke.strokeWidth = 0.011f * u
+        for (i in -2..3) { path.reset(); path.moveTo(cx - 0.05f * u, cy - r); path.quadTo(cx + (i * 0.1f - 0.02f) * u, cy, cx + i * 0.16f * u, cy + r); c.drawPath(path, stroke) }
+        for (k in floatArrayOf(0.5f, 0.8f)) { oval.set(cx - 0.08f * u - r * k, cy - r * 0.1f - r * k * 1.05f, cx - 0.08f * u + r * k, cy - r * 0.1f + r * k * 1.05f); c.drawArc(oval, -23f, 132f, false, stroke) }
+        c.restore()
+        stroke.color = ink; stroke.strokeWidth = out; c.drawCircle(cx, cy, r, stroke)
+        c.save(); path.reset(); path.addCircle(cx, cy, r, Path.Direction.CW); c.clipPath(path)
+        lens(c, cx + 0.2f * u, cy + 0.05f * u, 0.075f * u, 0.085f * u, -0.25f * 180f / PI.toFloat(), u)
+        c.restore()
+        lens(c, cx + 0.04f * u, cy + 0.05f * u, 0.115f * u, 0.082f * u, -0.34f * 180f / PI.toFloat(), u)
+        sideLimbs.draw(c, 0.03f * u, 0.4f * u, st.legN, 0.2f * u, 0.1f * u, blue, false, ink, out, st.liftN * u)
+        sideLimbs.draw(c, 0.02f * u, 0.21f * u, st.armN, 0.26f * u, 0.085f * u, red, true, ink, out, 0f)
     }
 }

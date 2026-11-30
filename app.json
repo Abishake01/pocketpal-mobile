@@ -1,4 +1,9 @@
 {
   "name": "PocketPal",
-  "displayName": "PocketPal"
+  "displayName": "PocketPal",
+  "extra": {
+    "eas": {
+      "projectId": "f0932050-9920-4764-87a8-5429ccd1672d"
+    }
+  }
 }

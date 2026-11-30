@@ -65,11 +65,34 @@ class PocketPalModule(private val ctx: ReactApplicationContext) : ReactContextBa
         p.resolve(m)
     }
 
+    /** Reminder choreography: SCREEN_TIME, WATER, CUSTOM, FOCUS_START, FOCUS_END, SLEEP, COMPLETED. No-op if the overlay is not running. */
+    @ReactMethod fun triggerReminderAnimation(kind: String, p: Promise) = guard(p) {
+        FloatingPetService.instance?.triggerReminder(kind); p.resolve(FloatingPetService.instance != null)
+    }
+    @ReactMethod fun setReminderBubbleVisible(visible: Boolean, p: Promise) = guard(p) { FloatingPetService.instance?.setBubbleVisible(visible); p.resolve(null) }
+    @ReactMethod fun setFocusMode(on: Boolean, p: Promise) = guard(p) { FloatingPetService.instance?.setFocus(on); p.resolve(null) }
+    /** Plays a named demo (swing, hang, crawl, jump, wave, ...) on the running overlay. Resolves false if not running/unsupported. */
+    @ReactMethod fun playOverlayAnimation(name: String, p: Promise) = guard(p) { p.resolve(FloatingPetService.instance?.playAnimation(name) ?: false) }
+
+    @ReactMethod fun getCharacterReport(characterId: String, p: Promise) = guard(p) {
+        p.resolve(CharacterManifestLoader.report(ctx, characterId))
+    }
+
     // Required by NativeEventEmitter.
     @ReactMethod fun addListener(eventName: String) {}
     @ReactMethod fun removeListeners(count: Int) {}
 
     private fun merge(base: OverlayConfig, m: ReadableMap) = OverlayConfig(
+        frequency = if (m.hasKey("frequency")) m.getString("frequency") ?: base.frequency else base.frequency,
+        movementSpeed = if (m.hasKey("movementSpeed")) m.getDouble("movementSpeed").toFloat() else base.movementSpeed,
+        swingSpeed = if (m.hasKey("swingSpeed")) m.getDouble("swingSpeed").toFloat() else base.swingSpeed,
+        webLength = if (m.hasKey("webLength")) m.getDouble("webLength").toFloat() else base.webLength,
+        hangingDepth = if (m.hasKey("hangingDepth")) m.getDouble("hangingDepth").toFloat() else base.hangingDepth,
+        webColor = if (m.hasKey("webColor")) m.getDouble("webColor").toLong().toInt() else base.webColor,
+        randomAnimations = if (m.hasKey("randomAnimations")) m.getBoolean("randomAnimations") else base.randomAnimations,
+        soundEffects = if (m.hasKey("soundEffects")) m.getBoolean("soundEffects") else base.soundEffects,
+        gestureMovement = if (m.hasKey("gestureMovement")) m.getBoolean("gestureMovement") else base.gestureMovement,
+        reminderAnimations = if (m.hasKey("reminderAnimations")) m.getBoolean("reminderAnimations") else base.reminderAnimations,
         characterId = if (m.hasKey("characterId")) m.getString("characterId") ?: base.characterId else base.characterId,
         sizeDp = if (m.hasKey("sizeDp")) m.getInt("sizeDp") else base.sizeDp,
         opacity = if (m.hasKey("opacity")) m.getDouble("opacity").toFloat() else base.opacity,

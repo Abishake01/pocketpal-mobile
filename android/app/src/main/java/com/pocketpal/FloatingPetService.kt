@@ -7,6 +7,8 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
+import com.pocketpal.character.CharacterCatalog
+import com.pocketpal.character.ReminderKind
 
 /**
  * Foreground service hosting the floating companion. It reads everything it needs from
@@ -23,14 +25,14 @@ class FloatingPetService : Service(), OverlayWindowManager.Listener, ScreenState
 
     private lateinit var prefs: OverlayPrefs
     private lateinit var permissions: NativePermissionManager
-    private lateinit var overlay: OverlayWindowManager
+    private var overlay: OverlayController? = null
+    private var overlayIsMovement = false
     private val screenReceiver = ScreenStateReceiver(this)
 
     override fun onCreate() {
         super.onCreate()
         prefs = OverlayPrefs(this)
         permissions = NativePermissionManager(this)
-        overlay = OverlayWindowManager(this, prefs, this)
         instance = this
     }
 
@@ -60,19 +62,42 @@ class FloatingPetService : Service(), OverlayWindowManager.Listener, ScreenState
 
         screenReceiver.register(this)
         val showNow = ScreenStateReceiver.isInteractive(this) && !ScreenStateReceiver.isLocked(this)
-        overlay.show(prefs.loadConfig(), startVisible = showNow)
+        ensureOverlay(prefs.loadConfig(), showNow)
         NativeEventBridge.emit("overlayStarted")
         return START_STICKY
     }
 
+    /**
+     * Characters with movement abilities (see CharacterCatalog) get the physics/behaviour overlay; every other character keeps
+     * the original floating bubble exactly as before. Switching characters swaps the implementation cleanly.
+     */
+    private fun ensureOverlay(cfg: OverlayConfig, startVisible: Boolean) {
+        val wantMovement = CharacterCatalog.usesMovementEngine(cfg.characterId)
+        if (overlay == null || overlayIsMovement != wantMovement) {
+            overlay?.destroy()
+            overlay = if (wantMovement) MovementOverlayManager(this, prefs, this) else OverlayWindowManager(this, prefs, this)
+            overlayIsMovement = wantMovement
+        }
+        overlay?.show(cfg, startVisible)
+    }
+
     /** Called by the RN module when settings change while running. */
     fun applyConfig() {
-        if (overlay.isShowing) overlay.applyConfig(prefs.loadConfig())
+        val o = overlay ?: return
+        if (!o.isShowing) return
+        val cfg = prefs.loadConfig()
+        if (CharacterCatalog.usesMovementEngine(cfg.characterId) != overlayIsMovement) ensureOverlay(cfg, true) else o.applyConfig(cfg)
     }
+
+    // Reminder / focus hooks. They work with no JS runtime once the schedule lives natively (Phase 5); today JS calls them.
+    fun triggerReminder(kind: String) = runCatching { overlay?.triggerReminder(ReminderKind.valueOf(kind)) }
+    fun setBubbleVisible(v: Boolean) { overlay?.setBubbleVisible(v) }
+    fun setFocus(on: Boolean) { overlay?.setFocus(on) }
+    fun playAnimation(name: String): Boolean = overlay?.playAnimation(name) ?: false
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        overlay.relayout()
+        overlay?.relayout()
     }
 
     private fun stopByUser() {
@@ -81,14 +106,14 @@ class FloatingPetService : Service(), OverlayWindowManager.Listener, ScreenState
     }
 
     private fun stopForegroundAndSelf() {
-        overlay.destroy()
+        overlay?.destroy()
         screenReceiver.unregister(this)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
-        overlay.destroy()
+        overlay?.destroy()
         screenReceiver.unregister(this)
         instance = null
         NativeEventBridge.emit("overlayStopped")
@@ -104,7 +129,7 @@ class FloatingPetService : Service(), OverlayWindowManager.Listener, ScreenState
         NativeEventBridge.emit("characterPositionChanged") { putDouble("x", xFraction.toDouble()); putDouble("y", yFraction.toDouble()) }
 
     // ---- ScreenStateReceiver.Callback: hide while screen is off or locked; animation pauses with it ----
-    override fun onScreenOff() = overlay.setVisible(false)
-    override fun onScreenOn(locked: Boolean) { if (!locked) overlay.setVisible(true) }
-    override fun onUserPresent() = overlay.setVisible(true)
+    override fun onScreenOff() = overlay?.setVisible(false)
+    override fun onScreenOn(locked: Boolean) { if (!locked) overlay?.setVisible(true) }
+    override fun onUserPresent() = overlay?.setVisible(true)
 }

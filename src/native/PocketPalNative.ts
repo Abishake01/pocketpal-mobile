@@ -1,5 +1,5 @@
 import {NativeEventEmitter, NativeModules, Platform} from 'react-native';
-import type {DisplayMode} from '../store/preferences';
+import type {DisplayMode, MovementPrefs} from '../store/preferences';
 
 export interface NativeStatus {
   overlayRunning: boolean;
@@ -16,6 +16,32 @@ export interface OverlayConfig {
   displayMode: DisplayMode;
   snapToEdge: boolean;
   reducedMotion: boolean;
+  batterySaver?: boolean;
+  // Movement-engine settings (ignored by characters without movement abilities).
+  frequency?: MovementPrefs['frequency'];
+  movementSpeed?: number;
+  swingSpeed?: number;
+  webLength?: number;
+  hangingDepth?: number;
+  webColor?: number;
+  randomAnimations?: boolean;
+  soundEffects?: boolean;
+  gestureMovement?: boolean;
+  reminderAnimations?: boolean;
+}
+
+export type ReminderAnimation = 'SCREEN_TIME' | 'WATER' | 'CUSTOM' | 'FOCUS_START' | 'FOCUS_END' | 'SLEEP' | 'COMPLETED';
+
+export interface CharacterReport {
+  id: string;
+  displayName?: string;
+  assetStatus?: string;
+  valid: boolean;
+  animationCount: number;
+  proceduralCount: number;
+  fileAssetCount: number;
+  errors: string[];
+  missing: string[];
 }
 
 interface Spec {
@@ -27,6 +53,11 @@ interface Spec {
   stopOverlay(): Promise<void>;
   updateOverlay(config: Partial<OverlayConfig>): Promise<void>;
   getStatus(): Promise<NativeStatus>;
+  triggerReminderAnimation(kind: ReminderAnimation): Promise<boolean>;
+  setReminderBubbleVisible(visible: boolean): Promise<void>;
+  setFocusMode(on: boolean): Promise<void>;
+  playOverlayAnimation(name: string): Promise<boolean>;
+  getCharacterReport(characterId: string): Promise<CharacterReport>;
   addListener(event: string): void;
   removeListeners(count: number): void;
 }
@@ -50,6 +81,11 @@ export const PocketPal = {
   stopOverlay: () => native().stopOverlay(),
   updateOverlay: (c: Partial<OverlayConfig>) => native().updateOverlay(c),
   getStatus: () => native().getStatus(),
+  triggerReminderAnimation: (k: ReminderAnimation) => native().triggerReminderAnimation(k),
+  setReminderBubbleVisible: (v: boolean) => native().setReminderBubbleVisible(v),
+  setFocusMode: (on: boolean) => native().setFocusMode(on),
+  playOverlayAnimation: (n: string) => native().playOverlayAnimation(n),
+  getCharacterReport: (id: string) => native().getCharacterReport(id),
 };
 
 export type NativeEventName =
@@ -57,7 +93,9 @@ export type NativeEventName =
   | 'overlayStopped'
   | 'characterTapped'
   | 'characterPositionChanged'
-  | 'permissionStatusChanged';
+  | 'permissionStatusChanged'
+  | 'reminderPoseReached'
+  | 'behaviorStarted';
 
 export function subscribeNative(event: NativeEventName, cb: (payload: any) => void) {
   if (!mod) return () => {};

@@ -25,7 +25,7 @@ class OverlayWindowManager(
     private val context: Context,
     private val prefs: OverlayPrefs,
     private val listener: Listener,
-) {
+) : OverlayController {
     interface Listener {
         fun onTap()
         fun onDoubleTap()
@@ -43,11 +43,11 @@ class OverlayWindowManager(
     private var snapAnimator: ValueAnimator? = null
     private var visible = true
 
-    val isShowing: Boolean get() = view != null
+    override val isShowing: Boolean get() = view != null
 
     private val sizePx: Int get() = (config.sizeDp * density).toInt()
 
-    fun show(cfg: OverlayConfig, startVisible: Boolean = true) {
+    override fun show(cfg: OverlayConfig, startVisible: Boolean) {
         config = cfg
         if (view != null) { applyConfig(cfg); setVisible(startVisible); return }
 
@@ -76,7 +76,7 @@ class OverlayWindowManager(
         setVisible(startVisible)
     }
 
-    fun applyConfig(cfg: OverlayConfig) {
+    override fun applyConfig(cfg: OverlayConfig) {
         config = cfg
         val v = view ?: return
         v.characterId = cfg.characterId
@@ -87,9 +87,9 @@ class OverlayWindowManager(
     }
 
     /** Re-clamp after rotation / insets / display-size change. */
-    fun relayout() = placeFromPrefs()
+    override fun relayout() = placeFromPrefs()
 
-    fun setVisible(show: Boolean) {
+    override fun setVisible(show: Boolean) {
         visible = show
         val v = view ?: return
         v.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
@@ -98,7 +98,7 @@ class OverlayWindowManager(
 
     fun playHappy() = controller?.setState(PetState.HAPPY, 1800)
 
-    fun destroy() {
+    override fun destroy() {
         snapAnimator?.cancel()
         controller?.release()
         controller = null

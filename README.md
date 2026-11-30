@@ -9,11 +9,19 @@ React Native CLI (TypeScript) + Kotlin native modules. Offline-only: no backend,
 |---|---|---|
 | 1 | Project setup, design system, navigation, SQLite schema + migrations | **Done, verified** (tsc clean; 6 migration tests against real SQLite) |
 | 2 | Native floating overlay PoC (service, window, drag, snap, lock-hide, stop, permissions) | **Written, NOT yet compiled or run** — see below |
-| 3–8 | Character engine, usage monitor, reminders, analytics, focus, quiet hours, release | Not started |
+| Spider-Man upgrade | Capability-based movement engine (swing/hang/crawl/jump), web rendering, behaviours, gestures, customization UI | Engine **tested on JVM**; Android integration **uncompiled/unrun** — see [docs/SPIDERMAN.md](docs/SPIDERMAN.md) |
+| 3–8 | Usage monitor, reminders, analytics, focus, quiet hours, release | Not started |
 
 ### What has not been verified
 No Android SDK / JDK 17 / device was available when this was written, so **no Kotlin has been compiled and
 the overlay has never run on a device**. Treat Phase 2 as unvalidated source until the checklist below passes.
+
+## Tests
+```bash
+npm test                          # Jest: migrations, personality, config (14 tests)
+npx tsc --noEmit                  # type-check
+./android/engine-tests/run.sh     # headless character-engine simulation (needs: brew install kotlin)
+```
 
 ## Build prerequisites
 - JDK 17 (Gradle/AGP for RN 0.88 does not support JDK 26)

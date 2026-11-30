@@ -15,6 +15,17 @@ data class OverlayConfig(
     val snapToEdge: Boolean = true,
     val reducedMotion: Boolean = false,
     val batterySaver: Boolean = false,
+    // ---- movement-engine settings (used only by characters with movement capabilities) ----
+    val frequency: String = "normal",          // calm | normal | active | manual
+    val movementSpeed: Float = 1f,
+    val swingSpeed: Float = 1f,
+    val webLength: Float = 0.55f,              // fraction of usable screen height
+    val hangingDepth: Float = 0.25f,           // fraction of usable screen height
+    val webColor: Int = 0xFFF2F4F8.toInt(),
+    val randomAnimations: Boolean = true,
+    val soundEffects: Boolean = true,          // stored only: no sound assets are bundled yet
+    val gestureMovement: Boolean = true,
+    val reminderAnimations: Boolean = true,
 )
 
 class OverlayPrefs(context: Context) {
@@ -46,6 +57,16 @@ class OverlayPrefs(context: Context) {
         snapToEdge = sp.getBoolean("snapToEdge", true),
         reducedMotion = sp.getBoolean("reducedMotion", false),
         batterySaver = sp.getBoolean("batterySaver", false),
+        frequency = sp.getString("frequency", "normal") ?: "normal",
+        movementSpeed = sp.getFloat("movementSpeed", 1f),
+        swingSpeed = sp.getFloat("swingSpeed", 1f),
+        webLength = sp.getFloat("webLength", 0.55f),
+        hangingDepth = sp.getFloat("hangingDepth", 0.25f),
+        webColor = sp.getInt("webColor", 0xFFF2F4F8.toInt()),
+        randomAnimations = sp.getBoolean("randomAnimations", true),
+        soundEffects = sp.getBoolean("soundEffects", true),
+        gestureMovement = sp.getBoolean("gestureMovement", true),
+        reminderAnimations = sp.getBoolean("reminderAnimations", true),
     )
 
     fun saveConfig(c: OverlayConfig) {
@@ -57,6 +78,16 @@ class OverlayPrefs(context: Context) {
             .putBoolean("snapToEdge", c.snapToEdge)
             .putBoolean("reducedMotion", c.reducedMotion)
             .putBoolean("batterySaver", c.batterySaver)
+            .putString("frequency", c.frequency)
+            .putFloat("movementSpeed", c.movementSpeed.coerceIn(0.3f, 2.5f))
+            .putFloat("swingSpeed", c.swingSpeed.coerceIn(0.4f, 2.5f))
+            .putFloat("webLength", c.webLength.coerceIn(0.2f, 1f))
+            .putFloat("hangingDepth", c.hangingDepth.coerceIn(0.1f, 0.6f))
+            .putInt("webColor", c.webColor)
+            .putBoolean("randomAnimations", c.randomAnimations)
+            .putBoolean("soundEffects", c.soundEffects)
+            .putBoolean("gestureMovement", c.gestureMovement)
+            .putBoolean("reminderAnimations", c.reminderAnimations)
             .apply()
     }
 }

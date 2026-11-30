@@ -33,10 +33,14 @@ describe('personality messages', () => {
 });
 
 describe('character catalog', () => {
-  it('keeps the original eight characters with no movement abilities (unchanged behaviour)', () => {
+  it('the original eight characters walk and hop but never swing, hang or crawl', () => {
     const old = CHARACTERS.filter(c => c.id !== 'spiderman');
     expect(old).toHaveLength(8);
-    for (const c of old) expect(hasMovement(c)).toBe(false);
+    for (const c of old) {
+      expect(c.capabilities).toEqual(expect.arrayContaining(['CAN_WALK', 'CAN_JUMP']));
+      expect(c.capabilities).not.toContain('CAN_SWING');
+      expect(hasMovement(c)).toBe(true);
+    }
   });
   it('declares Spider-Man capabilities from the spec', () => {
     const s = CHARACTERS.find(c => c.id === 'spiderman')!;

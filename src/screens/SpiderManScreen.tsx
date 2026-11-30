@@ -18,8 +18,9 @@ const FREQ: {value: MovementPrefs['frequency']; label: string}[] = [
 ];
 const WEB_COLORS = [{value: 0xfff2f4f8 | 0, label: 'White'}, {value: 0xff4ba3e3 | 0, label: 'Blue'}, {value: 0xffd8323a | 0, label: 'Red'}, {value: 0xffffd166 | 0, label: 'Gold'}, {value: 0xff7bd389 | 0, label: 'Green'}];
 const ANIMS: [string, string][] = [
-  ['swing', 'Swing'], ['hang', 'Hang'], ['crawl', 'Crawl'], ['jump', 'Jump'], ['wave', 'Wave'], ['sit', 'Sit'], ['sleep', 'Sleep'],
+  ['walk', 'Walk'], ['hi', 'Say hi'], ['swing', 'Swing'], ['hang', 'Hang'], ['crawl', 'Crawl'], ['jump', 'Jump'], ['wave', 'Wave'], ['sit', 'Sit'], ['sleep', 'Sleep'],
   ['drink', 'Drink'], ['stretch', 'Stretch'], ['tired', 'Tired'], ['think', 'Think'], ['celebrate', 'Celebrate'], ['happy', 'Happy'],
+  ['cute', 'Cute'], ['wink', 'Wink'], ['laugh', 'Laugh'], ['surprised', 'Surprised'], ['sad', 'Sad'], ['angry', 'Angry'], ['scared', 'Scared'], ['dizzy', 'Dizzy'],
 ];
 
 export default function SpiderManScreen() {

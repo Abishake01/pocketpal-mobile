@@ -9,7 +9,7 @@ describe('personality messages', () => {
       for (const e of events) expect(MESSAGES[p][e].length).toBeGreaterThanOrEqual(3);
     }
     expect(events.sort()).toEqual(
-      ['bedtime','customReminder','dailyGoal','focusEnd','focusStart','hydration','morning','screenTime','tap','taskDone'].sort(),
+      ['bedtime','customReminder','dailyGoal','focusEnd','focusStart','greeting','hydration','morning','screenTime','tap','taskDone'].sort(),
     );
   });
 

@@ -37,6 +37,7 @@ object CharacterCatalog {
         "web_swing" -> DisplayMode.WEB_SWING
         "free_roaming" -> DisplayMode.FREE_ROAMING
         "sleep" -> DisplayMode.SLEEP
+        "patrol", "walker" -> DisplayMode.PATROL
         else -> DisplayMode.FLOATING // "floating", legacy "bubble"
     }
     fun frequencyFromString(s: String): Frequency = when (s) {

@@ -5,7 +5,8 @@ enum class Capability {
     CAN_WALK, CAN_JUMP, CAN_SWING, CAN_HANG, CAN_WALL_CRAWL, CAN_FLY, CAN_TELEPORT, CAN_SLEEP, CAN_SHOW_REMINDERS
 }
 
-enum class DisplayMode { FLOATING, HANGING, WALL_CRAWLER, WEB_SWING, FREE_ROAMING, SLEEP }
+/** PATROL: strolls back and forth along the bottom of the screen, stopping at each end to say hi. */
+enum class DisplayMode { FLOATING, HANGING, WALL_CRAWLER, WEB_SWING, FREE_ROAMING, SLEEP, PATROL }
 
 enum class Frequency(val minSec: Float, val maxSec: Float) {
     CALM(180f, 300f), NORMAL(60f, 120f), ACTIVE(15f, 30f), MANUAL(0f, 0f)

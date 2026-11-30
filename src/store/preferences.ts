@@ -4,7 +4,7 @@ import {createMMKV} from 'react-native-mmkv';
 const mmkv = createMMKV({id: 'pocketpal-prefs'});
 
 /** 'bubble' | 'hanging' | 'walking' are the original modes; the rest are movement-engine modes (e.g. Spider-Man). */
-export type DisplayMode = 'bubble' | 'hanging' | 'walking' | 'floating' | 'wall_crawler' | 'web_swing' | 'free_roaming' | 'sleep';
+export type DisplayMode = 'bubble' | 'hanging' | 'walking' | 'floating' | 'wall_crawler' | 'web_swing' | 'free_roaming' | 'sleep' | 'patrol';
 export type MoveFrequency = 'calm' | 'normal' | 'active' | 'manual';
 
 export interface MovementPrefs {

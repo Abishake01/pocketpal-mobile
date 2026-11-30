@@ -10,7 +10,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 enum class ReminderKind { SCREEN_TIME, WATER, CUSTOM, FOCUS_START, FOCUS_END, SLEEP, COMPLETED }
-enum class SpeechKind { TAP }
+enum class SpeechKind { TAP, HELLO }
 
 interface SimListener {
     /** The character has reached the pose for [kind]; the host should show its speech bubble now. */
@@ -130,7 +130,7 @@ class CharacterSimulation(
         val allowed = idle && !held && !bubbleVisible && time >= blockedUntil
         // Modes with a resting stance (hanging, on a wall, asleep) return to it whenever idle, without waiting for the scheduler.
         if (allowed && time >= homeRetryAt) {
-            homeRetryAt = time + 5f
+            homeRetryAt = time + (if (settings.mode == DisplayMode.PATROL) 1.5f else 5f)
             if (!settings.reducedMotion) behavior.homeSequence()?.let { if (startSequence(it.name, it.actions)) return }
         }
         scheduler.tick(dt, paused = !allowed)
@@ -324,6 +324,27 @@ class CharacterSimulation(
     }
 
     // ---- gestures ----
+
+    /**
+     * Tap at ([rx], [ry]) = offset from the character centre as a fraction of its size (-0.5..0.5). The upper part is the head:
+     * a head tap makes a ring of stars circle it (DIZZY) and then a reaction; a body tap tickles (laugh / cute / wink / wave).
+     */
+    fun onTapAt(rx: Float, ry: Float) {
+        if (held) return
+        listener?.onSpeech(SpeechKind.TAP)
+        if (physics.motion != Motion.REST && !hangingFromWeb) return
+        val head = ry < 0.04f
+        val acts = ArrayList<Action>()
+        if (head) {
+            acts.add(Hold(CharState.DIZZY, 1.8f))
+            val r = rng.nextFloat()
+            acts.add(Hold(when { r < 0.3f -> CharState.SURPRISED; r < 0.6f -> CharState.LAUGHING; r < 0.85f -> CharState.CUTE; r < 0.93f -> CharState.ANGRY; else -> CharState.SAD }, 1.8f))
+        } else {
+            val opts = listOf(CharState.LAUGHING, CharState.CUTE, CharState.WINK, CharState.WAVING)
+            acts.add(Hold(opts[rng.nextInt(opts.size)], 1.8f))
+        }
+        if (!hangingFromWeb) startSequence("tap", acts, priority = true) else physics.omega += 1.0f
+    }
 
     fun onTap() {
         if (held) return

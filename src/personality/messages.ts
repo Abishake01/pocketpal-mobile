@@ -1,6 +1,6 @@
 export type EventKey =
   | 'morning' | 'screenTime' | 'hydration' | 'focusStart' | 'focusEnd' | 'customReminder'
-  | 'taskDone' | 'dailyGoal' | 'bedtime' | 'tap';
+  | 'taskDone' | 'dailyGoal' | 'bedtime' | 'tap' | 'greeting';
 
 export type PersonalityId = 'friendly' | 'superhero';
 
@@ -20,6 +20,7 @@ export const MESSAGES: Record<PersonalityId, Record<EventKey, string[]>> = {
     taskDone: ['Great work, partner!', 'Mission accomplished!', 'One more win for the team.'],
     dailyGoal: ['Daily goal complete. Small steps make great heroes.', 'You hit today\'s goal. Hero material!', 'Goal reached. Mission accomplished!'],
     bedtime: ['Mission complete for today. Time to recharge!', 'Every hero needs a little rest.', 'Lights out, hero. Tomorrow needs you rested.'],
+    greeting: ['Hi!', 'Hey, buddy!', 'Hello there!', 'Hi! Need anything?'],
     tap: ['Your friendly neighborhood companion is here.', 'Small steps make great heroes.', 'Need anything, partner?', 'Hang in there. I\'m right here!'],
   },
   friendly: {
@@ -32,6 +33,7 @@ export const MESSAGES: Record<PersonalityId, Record<EventKey, string[]>> = {
     taskDone: ['Nice job!', 'Well done!', 'Another one done.'],
     dailyGoal: ['You reached your goal today!', 'Goal complete. Proud of you!', 'Today\'s goal: done.'],
     bedtime: ['It\'s getting late. Time to wind down.', 'Sleep well!', 'Rest up for tomorrow.'],
+    greeting: ['Hi!', 'Hello!', 'Hi there!', 'Hey you!'],
     tap: ['Hi there!', 'I\'m happy to see you.', 'Hello!'],
   },
 };

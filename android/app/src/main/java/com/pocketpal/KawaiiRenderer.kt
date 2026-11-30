@@ -42,6 +42,7 @@ class KawaiiRenderer(private val id: String) : CharRenderer {
     private val path = Path()
     private val rect = RectF()
     private val mtx = Matrix()
+    private val fx = Fx()
     private val sp = spec(id)
     private val kid = if (id in setOf("cat", "panda", "penguin", "dragon", "robot", "bunny", "dino", "astronaut")) id else "cat"
 
@@ -208,26 +209,42 @@ class KawaiiRenderer(private val id: String) : CharRenderer {
         }
         val eyeX = when (kid) { "robot" -> 0.125f; "astronaut" -> 0.11f; else -> 0.14f }
         val ew = if (kid == "robot") 0.06f else 0.07f; val eh = if (kid == "robot") 0.075f else 0.092f
+        val inkC = when (kid) { "robot" -> sp.eye; "astronaut" -> Color.WHITE; else -> sp.line }
         for (d in intArrayOf(-1, 1)) {
             val x = d * eyeX; val k = if (blink) 2 else pose.eye.toInt()
-            if (kid == "robot" && k != 1 && k != 2) { ell(x, ey, ew * 1.5f, eh * 1.4f); fillP.color = Color.argb(60, 53, 224, 255); cv.drawPath(path, fillP) }
-            when (k) {
-                1 -> { path.reset(); path.moveTo((x - 0.06f) * u, (ey + 0.03f) * u); path.quadTo(x * u, (ey - 0.07f) * u, (x + 0.06f) * u, (ey + 0.03f) * u); strokePath(0.03f * u, sp.eye) }
-                2 -> { path.reset(); path.moveTo((x - 0.055f) * u, (ey - 0.005f) * u); path.quadTo(x * u, (ey + 0.05f) * u, (x + 0.055f) * u, (ey - 0.005f) * u); strokePath(0.028f * u, sp.eye) }
-                else -> {
-                    val big = if (k == 4) 1.15f else 1f
-                    ell(x, ey, ew * big, eh * big); fillPath(sp.eye)
-                    if (k == 3) {
-                        cv.save(); ell(x, ey, ew, eh); cv.clipPath(path)
-                        fillP.color = if (kid == "robot") c("#1F2A44") else sp.body; cv.drawRect((x - 0.1f) * u, (ey - 0.12f) * u, (x + 0.1f) * u, ey * u, fillP); cv.restore()
-                    }
-                    ell(x - 0.022f, ey - 0.03f, 0.026f, 0.03f); fillPath(Color.WHITE)
-                    ell(x + 0.025f, ey + 0.032f, 0.012f, 0.013f); fillPath(Color.WHITE)
+            if (kid == "robot" && k != 1 && k != 2) { ell(x, ey, ew * 1.5f, eh * 1.4f); fillP.color = Color.argb(56, 53, 224, 255); cv.drawPath(path, fillP) }
+            if (k == 1) { path.reset(); path.moveTo((x - 0.06f) * u, (ey + 0.03f) * u); path.quadTo(x * u, (ey - 0.07f) * u, (x + 0.06f) * u, (ey + 0.03f) * u); strokePath(0.03f * u, sp.eye) }
+            else if (k == 2 || (k == 9 && d == 1)) { path.reset(); path.moveTo((x - 0.055f) * u, (ey - 0.005f) * u); path.quadTo(x * u, (ey + 0.05f) * u, (x + 0.055f) * u, (ey - 0.005f) * u); strokePath(0.028f * u, sp.eye) }
+            else if (k == 10 || k == 11) {
+                ell(x, ey, 0.075f, 0.085f); fillPath(Color.WHITE); strokePath(out * 0.8f)
+                if (k == 10) {
+                    path.reset(); var a2 = 0f; var first = true
+                    while (a2 < 12f) { val rr = a2 / 12f * 0.062f * u; val th = a2 + t * 6f; val px = x * u + cos(th) * rr; val py = ey * u + sin(th) * rr; if (first) { path.moveTo(px, py); first = false } else path.lineTo(px, py); a2 += 0.3f }
+                    strokePath(0.014f * u, c("#2A2A33"))
+                } else { ell(x + sin(t * 40f) * 0.008f, ey, 0.018f, 0.02f); fillPath(c("#2A2A33")) }
+            } else {
+                val big = when (k) { 4 -> 1.15f; 8 -> 1.22f; 13 -> 1.18f; else -> 1f }; val sq = if (k == 5) 0.78f else 1f
+                ell(x, ey, ew * big, eh * big * sq); fillPath(sp.eye)
+                if (k == 3) {
+                    cv.save(); ell(x, ey, ew, eh); cv.clipPath(path)
+                    fillP.color = if (kid == "robot") c("#1F2A44") else sp.body; cv.drawRect((x - 0.1f) * u, (ey - 0.12f) * u, (x + 0.1f) * u, ey * u, fillP); cv.restore()
                 }
+                val hs = if (k == 13) 1.25f else 1f
+                ell(x - 0.022f, ey - 0.03f, 0.026f * hs, 0.03f * hs); fillPath(Color.WHITE)
+                ell(x + 0.025f, ey + 0.032f, 0.012f, 0.013f); fillPath(Color.WHITE)
+                if (k == 13) { ell(x + 0.035f, ey - 0.012f, 0.009f, 0.009f); fillPath(Color.WHITE) }
+                if (k == 6) { ell(x - 0.022f, ey - 0.03f, 0.032f, 0.036f); fillPath(Color.WHITE) }
+            }
+            if (pose.brow != 0f) {
+                val kb = pose.brow.toInt()
+                val oy = when (kb) { 1 -> -0.125f; 2 -> -0.085f; else -> -0.145f }; val iy = when (kb) { 1 -> -0.075f; 2 -> -0.135f; else -> -0.145f }
+                line(x + d * 0.07f, ey + oy, x - d * 0.06f, ey + iy, 0.026f * u, inkC)
             }
         }
-        if (kid != "robot" && kid != "astronaut") for (d in intArrayOf(-1, 1)) { ell(d * (if (kid == "panda") 0.235f else 0.22f), ey + 0.075f, 0.05f, 0.032f); fillPath(Color.argb(140, 255, 140, 165)) }
-        else if (kid == "astronaut") for (d in intArrayOf(-1, 1)) { ell(d * 0.19f, ey + 0.07f, 0.04f, 0.025f); fillPath(Color.argb(90, 255, 150, 170)) }
+        if (kid != "robot") {
+            val cheek = if (kid == "astronaut") Color.argb(90, 255, 150, 170) else Color.argb(if (pose.eye.toInt() == 13) 204 else 140, 255, 140, 165)
+            for (d in intArrayOf(-1, 1)) { ell(d * (when (kid) { "astronaut" -> 0.19f; "panda" -> 0.235f; else -> 0.22f }), ey + 0.075f, 0.05f, 0.032f); fillPath(cheek) }
+        }
 
         // nose + mouth
         val my = ey + 0.09f; val m = pose.mouth.toInt()
@@ -235,15 +252,22 @@ class KawaiiRenderer(private val id: String) : CharRenderer {
         if (kid == "panda") { ell(0f, my - 0.025f, 0.03f, 0.02f); fillPath(c("#2E2E3A")) }
         if (kid == "penguin") { tri(-0.045f, my - 0.04f, 0.045f, my - 0.04f, 0f, my + 0.025f); fillOut(sp.accent, out * 0.8f) }
         if (kid != "penguin") {
-            val mc = when (kid) { "robot" -> sp.eye; "astronaut" -> Color.WHITE; else -> sp.line }
+            val dark = c("#5A2F3A"); val light = kid == "robot" || kid == "astronaut"
+            fun omega() { path.reset(); path.moveTo(-0.045f * u, (my - 0.005f) * u); path.quadTo(-0.022f * u, (my + 0.04f) * u, 0f, (my - 0.005f) * u); path.quadTo(0.022f * u, (my + 0.04f) * u, 0.045f * u, (my - 0.005f) * u); strokePath(0.02f * u, inkC) }
             when {
-                m == 1 -> { ell(0f, my + 0.01f, 0.03f, 0.035f); if (kid != "astronaut" && kid != "robot") fillPath(c("#5A2F3A")); strokePath(0.02f * u, mc) }
-                m == 2 -> line(-0.03f, my + 0.005f, 0.03f, my + 0.005f, 0.02f * u, mc)
-                kid == "cat" || kid == "bunny" -> {
-                    path.reset(); path.moveTo(-0.045f * u, (my - 0.005f) * u); path.quadTo(-0.022f * u, (my + 0.04f) * u, 0f, (my - 0.005f) * u)
-                    path.quadTo(0.022f * u, (my + 0.04f) * u, 0.045f * u, (my - 0.005f) * u); strokePath(0.02f * u, mc)
+                m == 1 -> { ell(0f, my + 0.01f, 0.03f, 0.035f); if (!light) fillPath(dark); strokePath(0.02f * u, inkC) }
+                m == 2 -> line(-0.03f, my + 0.005f, 0.03f, my + 0.005f, 0.02f * u, inkC)
+                m == 3 -> { path.reset(); path.moveTo(-0.045f * u, (my + 0.025f) * u); path.quadTo(0f, (my - 0.025f) * u, 0.045f * u, (my + 0.025f) * u); strokePath(0.02f * u, inkC) }
+                m == 4 -> {
+                    path.reset(); path.moveTo(-0.06f * u, (my - 0.01f) * u); path.quadTo(0f, (my + 0.1f) * u, 0.06f * u, (my - 0.01f) * u); path.close()
+                    fillPath(if (light) Color.argb(230, 255, 255, 255) else dark)
+                    if (!light) { ell(0f, my + 0.045f, 0.03f, 0.018f); fillPath(c("#FF8FA5")) }
                 }
-                else -> { path.reset(); path.moveTo(-0.045f * u, my * u); path.quadTo(0f, (my + 0.05f) * u, 0.045f * u, my * u); strokePath(0.02f * u, mc) }
+                m == 5 -> { rrect(-0.055f, my - 0.005f, 0.11f, 0.045f, 0.012f); fillPath(Color.WHITE); strokePath(0.02f * u, inkC); for (x in floatArrayOf(-0.02f, 0.02f)) line(x, my - 0.005f, x, my + 0.04f, 0.008f * u, inkC) }
+                m == 6 -> { ell(0f, my + 0.01f, 0.02f, 0.03f); fillPath(if (light) Color.argb(230, 255, 255, 255) else dark) }
+                m == 7 -> { path.reset(); for (i in 0..8) { val x = (-0.06f + i * 0.015f) * u; val y = (my + 0.01f + sin(i * 1.4f + t * 20f) * 0.012f) * u; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }; strokePath(0.02f * u, inkC) }
+                m == 8 || kid == "cat" || kid == "bunny" -> omega()
+                else -> { path.reset(); path.moveTo(-0.045f * u, my * u); path.quadTo(0f, (my + 0.05f) * u, 0.045f * u, my * u); strokePath(0.02f * u, inkC) }
             }
         }
         if (kid == "cat") for (d in intArrayOf(-1, 1)) for (dy in floatArrayOf(-0.012f, 0.018f)) line(d * 0.25f, ey + 0.07f + dy, d * 0.37f, ey + 0.06f + dy * 2.2f, 0.011f * u, Color.argb(140, 107, 74, 74))
@@ -253,6 +277,7 @@ class KawaiiRenderer(private val id: String) : CharRenderer {
             rect.set(-0.2f * u, (cy - 0.145f) * u, 0f, (cy - 0.055f) * u); path.reset(); path.addOval(rect, Path.Direction.CW)
             fillP.color = Color.argb(72, 255, 255, 255); cv.drawPath(path, fillP); cv.restore()
         }
+        fx.draw(cv, u, state, t, cy * u, r * u)
         if (state == "SLEEPING") { textP.color = sp.line; textP.textSize = 0.14f * u; textP.isFakeBoldText = true; cv.drawText("z", 0.3f * u, -0.45f * u, textP) }
         cv.restore()
     }

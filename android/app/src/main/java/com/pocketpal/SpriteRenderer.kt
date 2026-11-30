@@ -51,6 +51,8 @@ class SpriteRenderer(private val context: Context, private val def: CustomCharac
         CharState.SUPERHERO_LANDING -> "landing"; CharState.SITTING -> "sitting"; CharState.SLEEPING -> "sleeping"
         CharState.WAVING -> "waving"; CharState.HAPPY -> "happy"; CharState.DRINKING_WATER -> "drinking_water"
         CharState.STRETCHING -> "stretching"; CharState.TIRED -> "tired"; CharState.THINKING -> "thinking"; CharState.CELEBRATING -> "celebrating"
+        CharState.WALK -> "walk"; CharState.SAD -> "sad"; CharState.ANGRY -> "angry"; CharState.CUTE -> "cute"; CharState.SURPRISED -> "surprised"
+        CharState.LAUGHING -> "laughing"; CharState.WINK -> "wink"; CharState.DIZZY -> "dizzy"; CharState.SCARED -> "scared"
     }
 
     private fun bitmap(file: String): Bitmap? = cache.getOrPut(file) {

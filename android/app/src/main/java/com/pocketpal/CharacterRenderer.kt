@@ -47,7 +47,8 @@ class CharacterRenderer : CharRenderer {
         for (s in intArrayOf(-1, 1)) limb(c, s * 0.085f * u, 0.36f * u, if (s < 0) pose.legL else pose.legR, 0.2f * u, s, blue, 0.1f * u, u, false)
         for (s in intArrayOf(-1, 1)) limb(c, s * 0.19f * u, 0.17f * u, if (s < 0) pose.armL else pose.armR, 0.26f * u, s, red, 0.085f * u, u, true)
         torso(c, u)
-        head(c, u, pose)
+        head(c, u, pose, t)
+        fx.draw(c, u, sm.current.name, t, -0.15f * u, 0.31f * u)
         c.restore()
     }
 
@@ -81,7 +82,9 @@ class CharacterRenderer : CharRenderer {
         for (s in intArrayOf(-1, 1)) for (l in legs) c.drawLine(s * 0.015f * u, 0.21f * u, s * l[0] * u, 0.21f * u + l[1] * u, stroke)
     }
 
-    private fun head(c: Canvas, u: Float, pose: Pose) {
+    private val fx = Fx()
+
+    private fun head(c: Canvas, u: Float, pose: Pose, t: Float) {
         val cy = -0.15f * u; val r = 0.31f * u
         fill.shader = null; fill.style = Paint.Style.FILL; fill.color = red; c.drawCircle(0f, cy, r, fill)
         c.save()
@@ -94,7 +97,7 @@ class CharacterRenderer : CharRenderer {
         for (k in floatArrayOf(0.45f, 0.75f)) { oval.set(-r * k * 1.05f, cy - r * 0.2f - r * k, r * k * 1.05f, cy - r * 0.2f + r * k); c.drawArc(oval, 9f, 162f, false, stroke) }
         c.restore()
         stroke.style = Paint.Style.STROKE; stroke.color = ink; stroke.strokeWidth = 0.028f * u; c.drawCircle(0f, cy, r, stroke)
-        eyes(c, u, pose, cy)
+        eyes(c, u, pose, cy, t)
     }
 
     private fun lens(c: Canvas, x: Float, y: Float, rx: Float, ry: Float, rotDeg: Float, u: Float) {
@@ -105,27 +108,70 @@ class CharacterRenderer : CharRenderer {
         c.restore()
     }
 
-    private fun eyes(c: Canvas, u: Float, p: Pose, cy: Float) {
+    private fun spiral(c: Canvas, x: Float, y: Float, r: Float, t: Float) {
+        path.reset(); var a = 0f; var first = true
+        while (a < 12.5f) { val rr = a / 12.5f * r; val th = a + t * 6f; val px = x + cos(th) * rr; val py = y + sin(th) * rr; if (first) { path.moveTo(px, py); first = false } else path.lineTo(px, py); a += 0.3f }
+        stroke.style = Paint.Style.STROKE; stroke.color = ink; stroke.strokeWidth = r * 0.28f; c.drawPath(path, stroke)
+    }
+
+    private fun eyes(c: Canvas, u: Float, p: Pose, cy: Float, t: Float) {
         val ey = cy + 0.03f * u; val ex = 0.125f * u; val kind = p.eye.toInt()
         for (s in intArrayOf(-1, 1)) {
-            val x = s * ex; val rot = -s * 0.38f * 180f / PI.toFloat()
+            val x = s * ex; var slant = 0.38f; var rx = 0.122f; var ry = 0.082f
             when (kind) {
-                1 -> { // happy ^ ^
-                    path.reset(); path.moveTo(x - 0.085f * u, ey + 0.035f * u); path.quadTo(x, ey - 0.1f * u, x + 0.085f * u, ey + 0.035f * u)
-                    stroke.style = Paint.Style.STROKE; stroke.color = ink; stroke.strokeWidth = 0.075f * u; c.drawPath(path, stroke)
-                    stroke.color = Color.WHITE; stroke.strokeWidth = 0.04f * u; c.drawPath(path, stroke)
-                }
-                2 -> lens(c, x, ey + 0.01f * u, 0.115f * u, 0.02f * u, rot, u)
-                3 -> { // tired: heavy lids
-                    lens(c, x, ey, 0.12f * u, 0.088f * u, rot, u)
-                    c.save(); c.translate(x, ey); c.rotate(rot)
-                    oval.set(-0.12f * u, -0.088f * u, 0.12f * u, 0.088f * u); path.reset(); path.addOval(oval, Path.Direction.CW); c.clipPath(path)
-                    fill.style = Paint.Style.FILL; fill.color = red; c.drawRect(-0.2f * u, -0.2f * u, 0.2f * u, 0.012f * u, fill)
-                    c.restore()
-                    c.save(); c.translate(x, ey); c.rotate(rot); stroke.style = Paint.Style.STROKE; stroke.color = ink; stroke.strokeWidth = 0.024f * u; c.drawOval(oval, stroke); c.restore()
-                }
-                else -> lens(c, x, ey, 0.122f * u, if (kind == 4) 0.1f * u else 0.082f * u, rot, u)
+                5 -> { slant = 0.62f; ry = 0.066f }
+                6 -> { slant = -0.3f; ry = 0.088f }
+                8, 11 -> { slant = 0.05f; rx = 0.108f; ry = 0.108f }
+                4 -> ry = 0.1f
+                13 -> { rx = 0.135f; ry = 0.098f; slant = 0.2f }
+                10 -> { rx = 0.115f; ry = 0.1f; slant = 0.1f }
             }
+            val rot = -s * slant * 180f / PI.toFloat()
+            if (kind == 1) { // happy ^ ^
+                path.reset(); path.moveTo(x - 0.085f * u, ey + 0.035f * u); path.quadTo(x, ey - 0.1f * u, x + 0.085f * u, ey + 0.035f * u)
+                stroke.style = Paint.Style.STROKE; stroke.color = ink; stroke.strokeWidth = 0.075f * u; c.drawPath(path, stroke)
+                stroke.color = Color.WHITE; stroke.strokeWidth = 0.04f * u; c.drawPath(path, stroke)
+            } else if (kind == 2 || (kind == 9 && s == -1)) {
+                lens(c, x, ey + 0.01f * u, 0.115f * u, 0.02f * u, rot, u)
+            } else if (kind == 3) { // tired: heavy lids
+                lens(c, x, ey, 0.12f * u, 0.088f * u, rot, u)
+                c.save(); c.translate(x, ey); c.rotate(rot)
+                oval.set(-0.12f * u, -0.088f * u, 0.12f * u, 0.088f * u); path.reset(); path.addOval(oval, Path.Direction.CW); c.clipPath(path)
+                fill.style = Paint.Style.FILL; fill.color = red; c.drawRect(-0.2f * u, -0.2f * u, 0.2f * u, 0.012f * u, fill)
+                c.restore()
+                c.save(); c.translate(x, ey); c.rotate(rot); stroke.style = Paint.Style.STROKE; stroke.color = ink; stroke.strokeWidth = 0.024f * u; c.drawOval(oval, stroke); c.restore()
+            } else {
+                lens(c, x, ey, rx * u, ry * u, rot, u)
+                if (kind == 10) spiral(c, x, ey, 0.07f * u, t)
+                if (kind == 11) { fill.style = Paint.Style.FILL; fill.color = ink; c.drawCircle(x + sin(t * 40f) * 0.01f * u, ey, 0.02f * u, fill) }
+                if (kind == 13) {
+                    oval.set(x - 0.06f * u, ey - 0.025f * u, x + 0.06f * u, ey + 0.065f * u); fill.style = Paint.Style.FILL; fill.color = Color.argb(140, 255, 111, 165); c.drawOval(oval, fill)
+                    fx.sparkle(c, x - 0.03f * u, ey - 0.03f * u, 0.026f * u, Color.WHITE)
+                }
+            }
+        }
+        // the classic mask has no mouth; expressions that need one get a simple painted line
+        val my = cy + 0.2f * u; val m = p.mouth.toInt()
+        if (m >= 3) mouthPaint(c, u, my, m, t)
+        if (p.brow != 0f) {
+            val kb = p.brow.toInt(); stroke.style = Paint.Style.STROKE; stroke.color = ink; stroke.strokeWidth = 0.026f * u
+            for (s in intArrayOf(-1, 1)) {
+                val x = s * 0.125f * u
+                val oy = when (kb) { 1 -> -0.125f; 2 -> -0.07f; else -> -0.135f }; val iy = when (kb) { 1 -> -0.07f; 2 -> -0.125f; else -> -0.135f }
+                c.drawLine(x + s * 0.075f * u, ey + oy * u, x - s * 0.07f * u, ey + iy * u, stroke)
+            }
+        }
+    }
+
+    private fun mouthPaint(c: Canvas, u: Float, my: Float, m: Int, t: Float) {
+        stroke.style = Paint.Style.STROKE; stroke.color = ink; stroke.strokeWidth = 0.022f * u; fill.style = Paint.Style.FILL; fill.color = ink
+        path.reset()
+        when (m) {
+            3 -> { path.moveTo(-0.05f * u, my + 0.02f * u); path.quadTo(0f, my - 0.025f * u, 0.05f * u, my + 0.02f * u); c.drawPath(path, stroke) }
+            4 -> { path.moveTo(-0.07f * u, my - 0.015f * u); path.quadTo(0f, my + 0.09f * u, 0.07f * u, my - 0.015f * u); path.close(); c.drawPath(path, fill) }
+            5 -> c.drawLine(-0.06f * u, my, 0.06f * u, my, stroke)
+            6 -> { oval.set(-0.022f * u, my - 0.02f * u, 0.022f * u, my + 0.04f * u); c.drawOval(oval, fill) }
+            7 -> { for (i in 0..8) { val x = (-0.06f + i * 0.015f) * u; val y = my + sin(i * 1.4f + t * 20f) * 0.012f * u; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }; c.drawPath(path, stroke) }
         }
     }
 

@@ -270,3 +270,27 @@ class Then(private val build: (CharacterSimulation) -> List<Action>) : Action("t
     override fun start(s: CharacterSimulation) { s.injectActions(build(s)) }
     override fun update(s: CharacterSimulation, dt: Float): Boolean = true
 }
+
+/** Walks along the floor to [tx] with a walk cycle (WALK state). Skips itself if the character is not on the floor or cannot walk. */
+class WalkTo(private val tx: Float, private val speedMul: Float = 1.25f) : Action("walkTo") {
+    private var skip = false
+    override fun start(s: CharacterSimulation) {
+        if (s.surface != Surface.FLOOR || Capability.CAN_WALK !in s.caps) { skip = true; return }
+        s.facing = if (tx >= s.x) 1 else -1
+        s.enter(CharState.WALK)
+    }
+    override fun update(s: CharacterSimulation, dt: Float): Boolean {
+        if (skip) return true
+        val dx = tx - s.x
+        val step = s.crawlSpeed() * speedMul * dt
+        if (abs(dx) <= step) { s.physics.rest(s.bounds.clampX(tx), s.y); return true }
+        s.facing = if (dx > 0) 1 else -1
+        s.physics.rest(s.bounds.clampX(s.x + s.facing * step), s.y)
+        return false
+    }
+}
+
+/** Fires a speech event (the host shows a bubble / plays a sound). Instant. */
+class Say(private val kind: SpeechKind) : Action("say:$kind") {
+    override fun update(s: CharacterSimulation, dt: Float): Boolean { s.listener?.onSpeech(kind); return true }
+}

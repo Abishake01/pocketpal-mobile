@@ -94,7 +94,10 @@ class MovementOverlayManager(
         // Restore the last saved position (fraction of the free area).
         s.physics.rest(b.center.left + prefs.posX * b.center.width, b.center.top + prefs.posY * b.center.height)
         s.listener = object : SimListener {
-            override fun onSpeech(kind: SpeechKind) = listener.onTap()
+            override fun onSpeech(kind: SpeechKind) {
+                if (kind == SpeechKind.TAP) listener.onTap()
+                else NativeEventBridge.emit("characterSaid") { putString("kind", kind.name) } // HELLO: the host app shows its own bubble
+            }
             override fun onReminderPose(kind: ReminderKind) =
                 NativeEventBridge.emit("reminderPoseReached") { putString("kind", kind.name) }
             override fun onSequence(name: String) = NativeEventBridge.emit("behaviorStarted") { putString("name", name) }
@@ -306,7 +309,8 @@ class MovementOverlayManager(
                 return false
             }
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                if (!v.showStop) { s.onTap(); reschedule() }
+                // Tap position relative to the character centre (fractions of its size): the upper part is the head (star ring).
+                if (!v.showStop) { s.onTapAt((e.x - v.width / 2f) / v.width, (e.y - v.height / 2f) / v.height); reschedule() }
                 return true
             }
             override fun onDoubleTap(e: MotionEvent): Boolean { s.onDoubleTap(); listener.onDoubleTap(); reschedule(); return true }

@@ -18,8 +18,13 @@ export default function CompanionsScreen() {
     const c = CHARACTERS.find(x => x.id === id)!;
     const s = usePrefs.getState();
     // Movement characters need a movement-capable mode; legacy characters keep the original bubble mode.
-    const legacy: DisplayMode[] = ['bubble', 'hanging', 'walking'];
-    const mode: DisplayMode = hasMovement(c) ? (legacy.includes(s.displayMode) ? 'free_roaming' : s.displayMode) : legacy.includes(s.displayMode) ? s.displayMode : 'bubble';
+    // The web-slinger roams (swings, crawls, hangs); the animals patrol the bottom of the screen, walking and saying hi.
+    const swings = c.capabilities.includes('CAN_SWING');
+    const animalModes: DisplayMode[] = ['patrol', 'floating', 'sleep'];
+    const mode: DisplayMode = swings
+      ? ['bubble', 'hanging', 'walking', 'patrol'].includes(s.displayMode) ? 'free_roaming' : s.displayMode
+      : animalModes.includes(s.displayMode) ? s.displayMode : 'patrol';
+    void hasMovement;
     usePrefs.getState().set({activeCharacterId: id, displayMode: mode});
     if (PocketPal.isAvailable && usePrefs.getState().overlayEnabled) {
       try { await PocketPal.updateOverlay(buildOverlayConfig(usePrefs.getState())); } catch {}

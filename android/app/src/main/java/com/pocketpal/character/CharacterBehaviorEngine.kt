@@ -45,14 +45,14 @@ class CharacterBehaviorEngine(private val s: CharacterSimulation) {
         val build: () -> List<Action>,
     )
 
-    private fun w(free: Float = 0f, float: Float = 0f, hang: Float = 0f, wall: Float = 0f, web: Float = 0f) = mapOf(
+    private fun w(free: Float = 0f, float: Float = 0f, hang: Float = 0f, wall: Float = 0f, web: Float = 0f, patrol: Float = 0f) = mapOf(
         DisplayMode.FREE_ROAMING to free, DisplayMode.FLOATING to float, DisplayMode.HANGING to hang,
-        DisplayMode.WALL_CRAWLER to wall, DisplayMode.WEB_SWING to web, DisplayMode.SLEEP to 0f,
+        DisplayMode.WALL_CRAWLER to wall, DisplayMode.WEB_SWING to web, DisplayMode.SLEEP to 0f, DisplayMode.PATROL to patrol,
     )
 
     private fun rdir() = if (s.rng.nextBoolean()) 1 else -1
     private fun inwardDir() = s.anchors.directionWithRoom(s.x)
-    private fun fidget(name: String, st: CharState, sec: Float, float: Float = 4f) = T(name, w(1.2f, float, 1f, 1f, 1f),
+    private fun fidget(name: String, st: CharState, sec: Float, float: Float = 4f) = T(name, w(1.2f, float, 1f, 1f, 1f, 1f),
         { s.settings.randomAnimations && s.sm.canEnter(st) && !s.hangingFromWeb || (s.hangingFromWeb && s.sm.canEnter(st) && s.settings.randomAnimations) },
         { listOf(Hold(st, sec)) })
 
@@ -107,7 +107,25 @@ class CharacterBehaviorEngine(private val s: CharacterSimulation) {
         T("float_hop", w(float = 1f), { has(Capability.CAN_JUMP) && s.surface == Surface.FLOATING }) { listOf(JumpTo(s.x, s.y, hover = true)) },
         fidget("stretch", CharState.STRETCHING, 2.5f), fidget("think", CharState.THINKING, 3f),
         fidget("wave", CharState.WAVING, 1.5f), fidget("sit_idle", CharState.SITTING, 4f, float = 2f),
+        fidget("smile", CharState.HAPPY, 2f), fidget("cute", CharState.CUTE, 2.4f), fidget("wink", CharState.WINK, 1.6f),
+        fidget("laugh", CharState.LAUGHING, 2.4f), fidget("surprised", CharState.SURPRISED, 1.8f), fidget("sad", CharState.SAD, 2.6f, float = 1f),
+        fidget("angry", CharState.ANGRY, 2f, float = 1f), fidget("scared", CharState.SCARED, 1.8f, float = 1f),
     )
+
+    private val pleasant = listOf(CharState.HAPPY, CharState.CUTE, CharState.WINK, CharState.LAUGHING, CharState.SURPRISED)
+
+    /** One walk across the bottom of the screen to the far end, then "Hi!" (with a wave), and sometimes a random pleasant expression. */
+    fun patrolSequence(): Sequence = Sequence("patrol", listOf(Then { sim ->
+        val b = sim.bounds.center
+        val toRight = sim.x < (b.left + b.right) / 2f
+        val target = if (toRight) b.right - b.width * 0.04f else b.left + b.width * 0.04f
+        val acts = ArrayList<Action>()
+        if (sim.hangingFromWeb) acts.add(ReleaseWeb())
+        else if (sim.surface != Surface.FLOOR && Capability.CAN_JUMP in sim.caps) acts.add(JumpTo(sim.x, b.bottom))
+        acts.add(WalkTo(target)); acts.add(Say(SpeechKind.HELLO)); acts.add(Hold(CharState.WAVING, 1.4f))
+        if (sim.rng.nextFloat() < 0.4f) acts.add(Hold(pleasant[sim.rng.nextInt(pleasant.size)], 1.8f))
+        acts
+    }))
 
     /** Weighted random pick among sequences that suit the current mode, surface and capabilities. */
     fun pick(): Sequence? {
@@ -145,6 +163,11 @@ class CharacterBehaviorEngine(private val s: CharacterSimulation) {
                          else s.bounds.clampX(s.x + d * s.bounds.usable.width * 0.35f)
                 Sequence("demo_jump", listOf(JumpTo(tx, s.y, hover = s.surface == Surface.FLOATING, edge = onWall)))
             } else null
+            "walk" -> if (has(Capability.CAN_WALK)) patrolSequence() else null
+            "hi" -> Sequence("demo_hi", listOf(Say(SpeechKind.HELLO), Hold(CharState.WAVING, 1.6f)))
+            "smile" -> hold(CharState.HAPPY, 2.5f); "cute" -> hold(CharState.CUTE, 3f); "wink" -> hold(CharState.WINK, 2f)
+            "laugh" -> hold(CharState.LAUGHING, 3f); "surprised" -> hold(CharState.SURPRISED, 2.5f); "sad" -> hold(CharState.SAD, 3f)
+            "angry" -> hold(CharState.ANGRY, 2.5f); "scared" -> hold(CharState.SCARED, 2.5f); "dizzy" -> hold(CharState.DIZZY, 3f)
             "wave" -> hold(CharState.WAVING, 2f); "sit" -> hold(CharState.SITTING, 4f); "sleep" -> hold(CharState.SLEEPING, 4f)
             "drink" -> hold(CharState.DRINKING_WATER, 3f); "stretch" -> hold(CharState.STRETCHING, 3f); "tired" -> hold(CharState.TIRED, 3f)
             "think" -> hold(CharState.THINKING, 3f); "celebrate" -> hold(CharState.CELEBRATING, 3f); "happy" -> hold(CharState.HAPPY, 3f)
@@ -165,6 +188,7 @@ class CharacterBehaviorEngine(private val s: CharacterSimulation) {
             has(Capability.CAN_SWING) && (onGround) -> Sequence("home_wall", listOf(ShootAt(0, wallPick), PullTo(wallTarget)))
             else -> null
         }
+        DisplayMode.PATROL -> if (has(Capability.CAN_WALK)) patrolSequence() else null
         DisplayMode.SLEEP -> if (has(Capability.CAN_SLEEP)) Sequence("home_sleep", listOf(Hold(CharState.SLEEPING, 1f))) else null
         else -> null
     }

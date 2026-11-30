@@ -1,97 +1,57 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# PocketPal
 
-# Getting Started
+Android-first animated companion that floats over other apps and nudges you toward healthier phone habits.
+React Native CLI (TypeScript) + Kotlin native modules. Offline-only: no backend, no API keys, no account.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Status
 
-## Step 1: Start Metro
+| Phase | Scope | State |
+|---|---|---|
+| 1 | Project setup, design system, navigation, SQLite schema + migrations | **Done, verified** (tsc clean; 6 migration tests against real SQLite) |
+| 2 | Native floating overlay PoC (service, window, drag, snap, lock-hide, stop, permissions) | **Written, NOT yet compiled or run** — see below |
+| 3–8 | Character engine, usage monitor, reminders, analytics, focus, quiet hours, release | Not started |
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+### What has not been verified
+No Android SDK / JDK 17 / device was available when this was written, so **no Kotlin has been compiled and
+the overlay has never run on a device**. Treat Phase 2 as unvalidated source until the checklist below passes.
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+## Build prerequisites
+- JDK 17 (Gradle/AGP for RN 0.88 does not support JDK 26)
+- Android SDK: platform 36/37, build-tools 37.0.0, NDK 27.1.12297006 (≈ 8–10 GB total)
+- Node ≥ 22.11
 
-```sh
-# Using npm
-npm start
-
-# OR using Yarn
-yarn start
+```bash
+npm install
+npm test                 # unit tests
+npx tsc --noEmit         # type-check
+npm start                # Metro
+npm run android          # debug build to a connected device
+cd android && ./gradlew assembleDebug   # APK: android/app/build/outputs/apk/debug/
 ```
 
-## Step 2: Build and run your app
+## Phase 2 real-device validation checklist
+1. Install debug APK; open app; toggle **Floating companion** → system settings opens; grant "Display over other apps"; return, toggle again.
+2. Companion appears over the home screen and another app (browser). Touches elsewhere on screen still work.
+3. Drag anywhere; release near edge → snaps; kill and relaunch app → position restored.
+4. Single tap → happy hop. Long press → red × badge for 4 s; tapping it stops the companion. Notification **Stop** also works.
+5. Lock/unlock → hidden while locked, back after unlock. Rotate → stays on-screen, inside insets/cutout.
+6. Swipe PocketPal from recents → companion persists. Revoke overlay permission while running → service stops without crash.
+7. Android 13+: notification prompt appears once; deny, toggle again → not re-prompted.
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+## Architecture (as built)
+- **Source of truth for reminders (Phase 5 design):** SQLite is canonical on the JS side. Native services must not need JS, so JS
+  pushes a denormalised schedule snapshot to native (`scheduleReminders`), which Kotlin persists and uses for
+  AlarmManager/WorkManager and boot restore. Overlay settings already follow this pattern (`OverlayPrefs`).
+- **Overlay:** `FloatingPetService` (foreground, `specialUse`) → `OverlayWindowManager` (one character-sized
+  `TYPE_APPLICATION_OVERLAY` window; `NOT_FOCUSABLE | NOT_TOUCH_MODAL`, never full-screen) → `CharacterView` +
+  `CharacterAnimationController` (frame-capped, stopped when screen off).
+- **Position** is stored as fractions of the free area, clamped to system bars + cutout, so rotation and other screens work.
+- **JS ↔ native:** `NativeModules.PocketPal` (promises) and `NativeEventBridge` (events, dropped when JS is not running).
+- **Permissions:** only `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE(+_SPECIAL_USE)`, `POST_NOTIFICATIONS`, `PACKAGE_USAGE_STATS`.
+  `INTERNET` exists only in the debug manifest (Metro). minSdk is 26 (`TYPE_APPLICATION_OVERLAY`).
 
-### Android
-
-```sh
-# Using npm
-npm run android
-
-# OR using Yarn
-yarn android
-```
-
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
-```
-
-Then, and every time you update your native dependencies, run:
-
-```sh
-bundle exec pod install
-```
-
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
-```
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+## Known limitations
+- Overlay cannot survive force-stop, and some OEM battery managers kill foreground services; users may need to exempt PocketPal from battery optimisation.
+- Android hides overlays on some protected system screens (permission dialogs, etc.); this is by design and not bypassed.
+- Phase 2 art is procedural placeholder drawing; display modes beyond "bubble" are stored but not yet rendered.
+- `specialUse` foreground services require a Play Console declaration at publish time.

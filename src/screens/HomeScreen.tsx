@@ -5,6 +5,7 @@ import {Body, Button, Card, Title} from '../components/ui';
 import {usePrefs} from '../store/preferences';
 import {NativeStatus, PocketPal, subscribeNative} from '../native/PocketPalNative';
 import {spacing, type} from '../theme/tokens';
+import {requestNotificationsOnce} from '../native/permissions';
 
 export default function HomeScreen() {
   const {colors} = useTheme();
@@ -56,6 +57,8 @@ export default function HomeScreen() {
           );
           return;
         }
+        // Optional: the companion works without notifications; ask once, never repeatedly.
+        await requestNotificationsOnce((await PocketPal.getStatus()).sdkInt);
         await PocketPal.startOverlay({
           characterId: prefs.activeCharacterId,
           sizeDp: prefs.characterSize,

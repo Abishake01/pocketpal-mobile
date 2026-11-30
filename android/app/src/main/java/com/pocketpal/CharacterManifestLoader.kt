@@ -18,8 +18,13 @@ object CharacterManifestLoader {
         out.putString("id", id)
         val errors = Arguments.createArray(); val missing = Arguments.createArray()
         var procedural = 0; var files = 0; var total = 0
+        CustomCharacters.loadAll(context)
+        val custom = CustomCharacters.get(id) != null
+        val root = if (custom) "${CustomCharacters.ROOT}/$id" else "characters/$id"
+        out.putBoolean("custom", custom)
+        if (custom) return reportCustom(context, id, root, out)
         try {
-            val json = JSONObject(context.assets.open("characters/$id/manifest.json").bufferedReader().use { it.readText() })
+            val json = JSONObject(context.assets.open("$root/manifest.json").bufferedReader().use { it.readText() })
             out.putString("displayName", json.optString("displayName", id))
             out.putString("assetStatus", json.optString("assetStatus", "unknown"))
             val caps = json.optJSONArray("capabilities")
@@ -38,7 +43,7 @@ object CharacterManifestLoader {
                         "procedural" -> procedural++
                         "file" -> {
                             files++
-                            val path = "characters/$id/${a.optString("path")}"
+                            val path = "$root/${a.optString("path")}"
                             val ok = runCatching { context.assets.open(path).close() }.isSuccess
                             if (!ok) missing.pushString("$name ($path)")
                         }
@@ -54,5 +59,43 @@ object CharacterManifestLoader {
         out.putArray("errors", errors); out.putArray("missing", missing)
         out.putBoolean("valid", errors.size() == 0)
         return out
+    }
+
+    /** Custom characters: image / frames format. Reports honestly which states have their own art and which use transforms. */
+    private fun reportCustom(context: Context, id: String, root: String, out: WritableMap): WritableMap {
+        val errors = Arguments.createArray(); val missing = Arguments.createArray()
+        var withFrames = 0; var total = 0
+        try {
+            val json = CustomCharacters.get(id)!!.manifest
+            out.putString("displayName", json.optString("displayName", id))
+            fun exists(f: String) = runCatching { context.assets.open("$root/$f").close() }.isSuccess
+            val single = json.optString("image")
+            if (single.isNotEmpty() && !exists(single)) errors.pushString("image '$single' not found")
+            val anims = json.optJSONObject("animations")
+            val have = HashSet<String>()
+            if (anims != null) {
+                val keys = anims.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next(); total++
+                    val fr = anims.getJSONObject(k).optJSONArray("frames")
+                    if (fr == null || fr.length() == 0) { errors.pushString("$k: no frames"); continue }
+                    withFrames++; have.add(k)
+                    for (i in 0 until fr.length()) if (!exists(fr.getString(i))) missing.pushString("$k (${fr.getString(i)})")
+                }
+            }
+            if (single.isEmpty() && !have.contains("idle")) errors.pushString("provide either \"image\" or an \"idle\" animation")
+            val usesFallback = CharState.values().count { s -> !have.contains(customKey(s)) }
+            out.putString("assetStatus", if (withFrames == 0) "single-image (motion is transform-animated, not separate artwork)"
+                else "$withFrames dedicated animations; $usesFallback states reuse idle/transform fallback")
+        } catch (e: Exception) { errors.pushString("cannot read manifest: ${e.message}") }
+        out.putInt("animationCount", total); out.putInt("proceduralCount", 0); out.putInt("fileAssetCount", withFrames)
+        out.putArray("errors", errors); out.putArray("missing", missing)
+        out.putBoolean("valid", errors.size() == 0)
+        return out
+    }
+
+    private fun customKey(s: CharState) = s.name.lowercase().let {
+        when (s) { CharState.WEB_SWING_LEFT -> "swing_left"; CharState.WEB_SWING_RIGHT -> "swing_right"; CharState.SUPERHERO_LANDING -> "landing"
+            CharState.DRINKING_WATER -> "drinking_water"; else -> it }
     }
 }

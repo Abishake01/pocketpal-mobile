@@ -6,8 +6,8 @@
   "notes": "Animations are drawn procedurally by CharacterRenderer (original code art, no third-party artwork bundled). To use your own animated WebP / sprite sheets for personal builds, drop them under animations/ and set each entry's \"source\" to \"file\" with a \"path\". File playback is not implemented yet; the loader only validates and reports.",
   "preview": { "source": "procedural" },
   "capabilities": ["CAN_WALK", "CAN_JUMP", "CAN_SWING", "CAN_HANG", "CAN_WALL_CRAWL", "CAN_SLEEP", "CAN_SHOW_REMINDERS"],
-  "handAttachment": { "x": 0.14, "y": -0.22, "unit": "fraction-of-size" },
-  "feetAttachment": { "x": 0.0, "y": 0.45, "unit": "fraction-of-size" },
+  "handAttachment": { "x": 0.28, "y": -0.10, "unit": "fraction-of-size" },
+  "feetAttachment": { "x": 0.0, "y": 0.52, "unit": "fraction-of-size" },
   "collisionBounds": { "x": -0.30, "y": -0.45, "width": 0.60, "height": 0.95, "unit": "fraction-of-size" },
   "defaults": { "mode": "free_roaming", "frequency": "normal", "movementSpeed": 1.0, "swingSpeed": 1.0, "webLength": 0.55, "hangingDepth": 0.25 },
   "animations": {

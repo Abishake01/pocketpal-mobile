@@ -4,9 +4,12 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import com.pocketpal.character.CharState
 import com.pocketpal.character.CharacterSimulation
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -17,118 +20,124 @@ import kotlin.math.sin
  * state machine's blend value. The art is original code-drawn artwork; user-supplied sprite packs can replace it through
  * the character manifest (loader not implemented yet — see docs).
  */
-class CharacterRenderer {
-    private class Pose(
-        var armL: Float = 20f, var armR: Float = 20f, var legL: Float = 8f, var legR: Float = 8f,
-        var bob: Float = 0f, var squash: Float = 1f, var tilt: Float = 0f, var eye: Float = 0f, var mouth: Float = 0f,
-    ) {
-        fun lerp(o: Pose, k: Float): Pose = Pose(
-            armL + (o.armL - armL) * k, armR + (o.armR - armR) * k, legL + (o.legL - legL) * k, legR + (o.legR - legR) * k,
-            bob + (o.bob - bob) * k, squash + (o.squash - squash) * k, tilt + (o.tilt - tilt) * k,
-            if (k < 0.5f) eye else o.eye, if (k < 0.5f) mouth else o.mouth,
-        )
-    }
-
+class CharacterRenderer : CharRenderer {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val path = Path()
     private val oval = RectF()
-    private val red = Color.parseColor("#D8323A")
-    private val blue = Color.parseColor("#2257B8")
-    private val ink = Color.parseColor("#1B1B2A")
-
-    private fun poseFor(st: CharState, t: Float): Pose {
-        val breathe = sin(t * 2.2f) * 0.012f
-        val alt = sin(t * 9f)
-        return when (st) {
-            CharState.IDLE, CharState.SITTING -> Pose(bob = breathe).also { if (st == CharState.SITTING) { it.legL = 80f; it.legR = 72f; it.bob = 0.05f } }
-            CharState.WEB_SHOOT -> Pose(armR = 125f, armL = 25f, eye = 4f, tilt = -6f)
-            CharState.WEB_SWING_LEFT, CharState.WEB_SWING_RIGHT -> Pose(armR = 168f, armL = 60f, legL = 28f, legR = 34f, eye = 4f, mouth = 1f)
-            CharState.WEB_PULL -> Pose(armR = 165f, armL = 165f, legL = 14f, legR = 22f, eye = 4f)
-            CharState.HANG_UPSIDE_DOWN, CharState.HANG_IDLE -> Pose(armL = 35f + sin(t * 2f) * 8f, armR = 35f - sin(t * 2f) * 8f, legL = 6f, legR = 6f, eye = 4f)
-            CharState.WALL_CRAWL_UP, CharState.WALL_CRAWL_DOWN, CharState.CEILING_CRAWL ->
-                Pose(armL = 120f + alt * 30f, armR = 120f - alt * 30f, legL = 40f - alt * 25f, legR = 40f + alt * 25f, bob = abs(alt) * 0.012f)
-            CharState.JUMP -> Pose(armL = 150f, armR = 150f, legL = 40f, legR = 48f, squash = 1.06f, eye = 4f)
-            CharState.FALL -> Pose(armL = 95f, armR = 100f, legL = 28f, legR = 34f, eye = 4f, mouth = 1f)
-            CharState.SUPERHERO_LANDING -> Pose(armL = 22f, armR = 125f, legL = 70f, legR = 20f, squash = 0.82f, bob = 0.10f, tilt = 10f)
-            CharState.SLEEPING -> Pose(armL = 15f, armR = 15f, tilt = 16f, eye = 2f, bob = 0.05f + breathe)
-            CharState.WAVING -> Pose(armR = 145f + sin(t * 12f) * 22f, eye = 1f, bob = breathe)
-            CharState.HAPPY -> Pose(armL = 150f, armR = 150f, eye = 1f, bob = -abs(sin(t * 7f)) * 0.06f, mouth = 1f)
-            CharState.CELEBRATING -> Pose(armL = 155f + alt * 10f, armR = 155f - alt * 10f, eye = 1f, bob = -abs(sin(t * 8f)) * 0.08f, mouth = 1f)
-            CharState.DRINKING_WATER -> Pose(armR = 128f + sin(t * 3f) * 6f, tilt = -8f + sin(t * 3f) * 3f, eye = 2f)
-            CharState.STRETCHING -> Pose(armL = 172f, armR = 172f, tilt = sin(t * 2f) * 6f, eye = 1f, legL = 12f, legR = 12f)
-            CharState.TIRED -> Pose(armL = 6f, armR = 6f, tilt = 9f, eye = 3f, bob = 0.04f, mouth = 2f)
-            CharState.THINKING -> Pose(armR = 112f, armL = 20f, tilt = -6f, eye = 0f, mouth = 2f)
-        }
-    }
+    private val red = Color.parseColor("#D9363E")
+    private val red2 = Color.parseColor("#A8222B")
+    private val blue = Color.parseColor("#2459B8")
+    private val ink = Color.parseColor("#14141F")
 
     /** Draw the character centred in a [w] x [w] box. Rotation / facing come from [sim]; [t] is animation time in seconds. */
-    fun draw(c: Canvas, w: Float, sim: CharacterSimulation, t: Float) {
+    override fun draw(c: Canvas, w: Float, sim: CharacterSimulation, t: Float) {
         val sm = sim.sm
         val pose = poseFor(sm.previous, t).lerp(poseFor(sm.current, t), sm.blend)
+        val u = w * 0.85f
         c.save()
-        c.translate(w / 2f, w / 2f)
+        c.translate(w / 2f, w / 2f + 0.02f * u)
         c.rotate(sim.rotation)
         c.scale(sim.facing.toFloat(), 1f)
-        val u = w * 0.85f
         c.translate(0f, pose.bob * u)
         c.rotate(pose.tilt)
         c.scale(1f, pose.squash)
-        stroke.strokeWidth = u * 0.03f
-        stroke.color = ink
+        stroke.strokeCap = Paint.Cap.ROUND; stroke.strokeJoin = Paint.Join.ROUND
 
-        // legs
-        for (s in intArrayOf(-1, 1)) limb(c, s * 0.07f * u, 0.27f * u, if (s < 0) pose.legL else pose.legR, 0.22f * u, s, blue, u * 0.075f)
-        // torso
-        fill.color = blue; oval.set(-0.15f * u, 0.02f * u, 0.15f * u, 0.32f * u); c.drawRoundRect(oval, 0.1f * u, 0.1f * u, fill)
-        fill.color = red; oval.set(-0.15f * u, 0.02f * u, -0.07f * u, 0.32f * u); c.drawRoundRect(oval, 0.05f * u, 0.05f * u, fill)
-        oval.set(0.07f * u, 0.02f * u, 0.15f * u, 0.32f * u); c.drawRoundRect(oval, 0.05f * u, 0.05f * u, fill)
-        fill.color = ink; c.drawCircle(0f, 0.14f * u, 0.032f * u, fill) // chest emblem (simple dot + legs)
-        for (a in intArrayOf(-1, 1)) c.drawLine(0f, 0.14f * u, a * 0.07f * u, 0.10f * u, stroke)
-        // arms
-        for (s in intArrayOf(-1, 1)) limb(c, s * 0.13f * u, 0.07f * u, if (s < 0) pose.armL else pose.armR, 0.27f * u, s, red, u * 0.07f)
-        // head: large, mask red, big white eyes
-        fill.color = red; c.drawCircle(0f, -0.17f * u, 0.27f * u, fill)
-        stroke.strokeWidth = u * 0.012f
-        for (i in -2..2) { path.reset(); path.moveTo(0f, -0.44f * u); path.quadTo(i * 0.16f * u, -0.17f * u, i * 0.19f * u, 0.0f); c.drawPath(path, stroke) }
-        for (r in floatArrayOf(0.1f, 0.18f)) { oval.set(-r * 1.5f * u, -0.17f * u - r * u, r * 1.5f * u, -0.17f * u + r * u); c.drawOval(oval, stroke) }
-        stroke.strokeWidth = u * 0.03f
-        drawEyes(c, u, pose)
+        for (s in intArrayOf(-1, 1)) limb(c, s * 0.085f * u, 0.36f * u, if (s < 0) pose.legL else pose.legR, 0.2f * u, s, blue, 0.1f * u, u, false)
+        for (s in intArrayOf(-1, 1)) limb(c, s * 0.19f * u, 0.17f * u, if (s < 0) pose.armL else pose.armR, 0.26f * u, s, red, 0.085f * u, u, true)
+        torso(c, u)
+        head(c, u, pose)
         c.restore()
     }
 
-    private fun limb(c: Canvas, sx: Float, sy: Float, angleDeg: Float, len: Float, side: Int, color: Int, thick: Float) {
-        val a = Math.toRadians(angleDeg.toDouble()).toFloat()
-        val ex = sx + side * sin(a) * len
-        val ey = sy + cos(a) * len
-        val p = Paint(stroke).apply { this.color = ink; strokeWidth = thick + stroke.strokeWidth * 1.6f }
-        c.drawLine(sx, sy, ex, ey, p)
-        p.color = color; p.strokeWidth = thick
-        c.drawLine(sx, sy, ex, ey, p)
-        fill.color = color; c.drawCircle(ex, ey, thick * 0.62f, fill)
+    private fun outline(c: Canvas, u: Float, p: Path, color: Int) {
+        fill.shader = null; fill.style = Paint.Style.FILL; fill.color = color; c.drawPath(p, fill)
+        stroke.style = Paint.Style.STROKE; stroke.color = ink; stroke.strokeWidth = 0.028f * u; c.drawPath(p, stroke)
     }
 
-    private fun drawEyes(c: Canvas, u: Float, p: Pose) {
-        val ey = -0.17f * u
+    private fun torsoPath(u: Float): Path = Path().apply {
+        moveTo(-0.19f * u, 0.12f * u); quadTo(0f, 0.07f * u, 0.19f * u, 0.12f * u)
+        lineTo(0.14f * u, 0.42f * u); quadTo(0f, 0.46f * u, -0.14f * u, 0.42f * u); close()
+    }
+
+    private fun torso(c: Canvas, u: Float) {
+        val p = torsoPath(u)
+        fill.shader = null; fill.style = Paint.Style.FILL; fill.color = red; c.drawPath(p, fill)
+        c.save(); c.clipPath(p)
+        fill.color = blue
+        c.drawRect(-0.3f * u, 0.30f * u, 0.3f * u, 0.5f * u, fill)
+        c.drawRect(-0.3f * u, 0.1f * u, -0.17f * u, 0.5f * u, fill); c.drawRect(0.17f * u, 0.1f * u, 0.3f * u, 0.5f * u, fill)
+        stroke.style = Paint.Style.STROKE; stroke.color = red2; stroke.strokeWidth = 0.012f * u
+        for (x in floatArrayOf(-0.07f, 0f, 0.07f)) c.drawLine(x * u, 0.08f * u, x * 1.6f * u, 0.46f * u, stroke)
+        oval.set(-0.2f * u, -0.14f * u, 0.2f * u, 0.26f * u); c.drawArc(oval, 11f, 158f, false, stroke)
+        c.restore()
+        stroke.style = Paint.Style.STROKE; stroke.color = ink; stroke.strokeWidth = 0.028f * u; c.drawPath(p, stroke)
+        // spider emblem
+        fill.color = ink; stroke.strokeWidth = 0.014f * u
+        oval.set(-0.026f * u, 0.175f * u, 0.026f * u, 0.255f * u); c.drawOval(oval, fill)
+        c.drawCircle(0f, 0.17f * u, 0.016f * u, fill)
+        val legs = arrayOf(floatArrayOf(0.06f, -0.035f), floatArrayOf(0.075f, 0f), floatArrayOf(0.07f, 0.04f), floatArrayOf(0.05f, 0.075f))
+        for (s in intArrayOf(-1, 1)) for (l in legs) c.drawLine(s * 0.015f * u, 0.21f * u, s * l[0] * u, 0.21f * u + l[1] * u, stroke)
+    }
+
+    private fun head(c: Canvas, u: Float, pose: Pose) {
+        val cy = -0.15f * u; val r = 0.31f * u
+        fill.shader = null; fill.style = Paint.Style.FILL; fill.color = red; c.drawCircle(0f, cy, r, fill)
+        c.save()
+        path.reset(); path.addCircle(0f, cy, r, Path.Direction.CW); c.clipPath(path)
+        fill.shader = RadialGradient(-0.08f * u, cy - 0.1f * u, r * 1.4f,
+            intArrayOf(Color.argb(46, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(72, 90, 0, 10)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(-r, cy - r, r, cy + r, fill); fill.shader = null
+        stroke.style = Paint.Style.STROKE; stroke.color = red2; stroke.strokeWidth = 0.011f * u
+        for (i in -3..3) { path.reset(); path.moveTo(0f, cy - r); path.quadTo(i * 0.12f * u, cy, i * 0.17f * u, cy + r); c.drawPath(path, stroke) }
+        for (k in floatArrayOf(0.45f, 0.75f)) { oval.set(-r * k * 1.05f, cy - r * 0.2f - r * k, r * k * 1.05f, cy - r * 0.2f + r * k); c.drawArc(oval, 9f, 162f, false, stroke) }
+        c.restore()
+        stroke.style = Paint.Style.STROKE; stroke.color = ink; stroke.strokeWidth = 0.028f * u; c.drawCircle(0f, cy, r, stroke)
+        eyes(c, u, pose, cy)
+    }
+
+    private fun lens(c: Canvas, x: Float, y: Float, rx: Float, ry: Float, rotDeg: Float, u: Float) {
+        c.save(); c.translate(x, y); c.rotate(rotDeg)
+        oval.set(-rx, -ry, rx, ry)
+        fill.shader = null; fill.style = Paint.Style.FILL; fill.color = Color.WHITE; c.drawOval(oval, fill)
+        stroke.style = Paint.Style.STROKE; stroke.color = ink; stroke.strokeWidth = 0.024f * u; c.drawOval(oval, stroke)
+        c.restore()
+    }
+
+    private fun eyes(c: Canvas, u: Float, p: Pose, cy: Float) {
+        val ey = cy + 0.03f * u; val ex = 0.125f * u; val kind = p.eye.toInt()
         for (s in intArrayOf(-1, 1)) {
-            val cx = s * 0.115f * u
-            when (p.eye.toInt()) {
-                1 -> { path.reset(); path.moveTo(cx - 0.07f * u, ey + 0.03f * u); path.lineTo(cx, ey - 0.05f * u); path.lineTo(cx + 0.07f * u, ey + 0.03f * u); stroke.color = Color.WHITE; stroke.strokeWidth = u * 0.045f; c.drawPath(path, stroke) }
-                2 -> { stroke.color = Color.WHITE; stroke.strokeWidth = u * 0.04f; c.drawLine(cx - 0.07f * u, ey, cx + 0.07f * u, ey, stroke) }
-                else -> {
-                    val h = when (p.eye.toInt()) { 3 -> 0.045f; 4 -> 0.115f; else -> 0.09f }
-                    fill.color = Color.WHITE; oval.set(cx - 0.085f * u, ey - h * u, cx + 0.085f * u, ey + h * u); c.drawOval(oval, fill)
-                    fill.color = ink; stroke.color = ink; stroke.strokeWidth = u * 0.015f; c.drawOval(oval, stroke.apply { style = Paint.Style.STROKE })
+            val x = s * ex; val rot = -s * 0.38f * 180f / PI.toFloat()
+            when (kind) {
+                1 -> { // happy ^ ^
+                    path.reset(); path.moveTo(x - 0.085f * u, ey + 0.035f * u); path.quadTo(x, ey - 0.1f * u, x + 0.085f * u, ey + 0.035f * u)
+                    stroke.style = Paint.Style.STROKE; stroke.color = ink; stroke.strokeWidth = 0.075f * u; c.drawPath(path, stroke)
+                    stroke.color = Color.WHITE; stroke.strokeWidth = 0.04f * u; c.drawPath(path, stroke)
                 }
+                2 -> lens(c, x, ey + 0.01f * u, 0.115f * u, 0.02f * u, rot, u)
+                3 -> { // tired: heavy lids
+                    lens(c, x, ey, 0.12f * u, 0.088f * u, rot, u)
+                    c.save(); c.translate(x, ey); c.rotate(rot)
+                    oval.set(-0.12f * u, -0.088f * u, 0.12f * u, 0.088f * u); path.reset(); path.addOval(oval, Path.Direction.CW); c.clipPath(path)
+                    fill.style = Paint.Style.FILL; fill.color = red; c.drawRect(-0.2f * u, -0.2f * u, 0.2f * u, 0.012f * u, fill)
+                    c.restore()
+                    c.save(); c.translate(x, ey); c.rotate(rot); stroke.style = Paint.Style.STROKE; stroke.color = ink; stroke.strokeWidth = 0.024f * u; c.drawOval(oval, stroke); c.restore()
+                }
+                else -> lens(c, x, ey, 0.122f * u, if (kind == 4) 0.1f * u else 0.082f * u, rot, u)
             }
         }
-        stroke.color = ink; stroke.strokeWidth = u * 0.03f
-        path.reset(); val my = -0.04f * u
-        when (p.mouth.toInt()) {
-            1 -> { oval.set(-0.035f * u, my - 0.015f * u, 0.035f * u, my + 0.05f * u); fill.color = ink; c.drawOval(oval, fill) }
-            2 -> c.drawLine(-0.04f * u, my + 0.01f * u, 0.04f * u, my + 0.01f * u, stroke)
-            else -> { path.moveTo(-0.05f * u, my); path.quadTo(0f, my + 0.06f * u, 0.05f * u, my); c.drawPath(path, stroke) }
-        }
     }
 
+    private fun limb(c: Canvas, sx: Float, sy: Float, angleDeg: Float, len: Float, side: Int, color: Int, thick: Float, u: Float, fist: Boolean) {
+        val a = Math.toRadians(angleDeg.toDouble()).toFloat()
+        val ex = sx + side * sin(a) * len; val ey = sy + cos(a) * len
+        stroke.style = Paint.Style.STROKE; stroke.strokeCap = Paint.Cap.ROUND
+        stroke.color = ink; stroke.strokeWidth = thick + 0.056f * u; c.drawLine(sx, sy, ex, ey, stroke)
+        stroke.color = color; stroke.strokeWidth = thick; c.drawLine(sx, sy, ex, ey, stroke)
+        path.reset()
+        if (fist) path.addCircle(ex, ey, thick * 0.78f, Path.Direction.CW)
+        else { oval.set(ex + side * thick * 0.18f - thick * 0.78f, ey + thick * 0.35f - thick * 0.55f, ex + side * thick * 0.18f + thick * 0.78f, ey + thick * 0.35f + thick * 0.55f); path.addOval(oval, Path.Direction.CW) }
+        outline(c, u, path, red)
+    }
 }

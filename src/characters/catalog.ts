@@ -10,11 +10,11 @@ export interface CharacterInfo {
   blurb: string;
 }
 
-const basic: Capability[] = ['CAN_SLEEP', 'CAN_SHOW_REMINDERS'];
+const basic: Capability[] = ['CAN_WALK', 'CAN_JUMP', 'CAN_SLEEP', 'CAN_SHOW_REMINDERS'];
 
 /** Mirrors the native CharacterCatalog (Kotlin). A unit test keeps the two in sync. */
 export const CHARACTERS: CharacterInfo[] = [
-  {id: 'cat', name: 'Cute Cat', emoji: '🐱', capabilities: basic, blurb: 'Floats and naps.'},
+  {id: 'cat', name: 'Cute Cat', emoji: '🐱', capabilities: basic, blurb: 'Hops, waves and naps.'},
   {id: 'panda', name: 'Panda', emoji: '🐼', capabilities: basic, blurb: 'Calm and cuddly.'},
   {id: 'penguin', name: 'Penguin', emoji: '🐧', capabilities: basic, blurb: 'Cool under pressure.'},
   {id: 'dragon', name: 'Baby Dragon', emoji: '🐲', capabilities: basic, blurb: 'Tiny but fierce.'},

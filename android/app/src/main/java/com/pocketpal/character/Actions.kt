@@ -264,3 +264,9 @@ class ApexWeb(private val dir: Int, private val wall: Surface?, private val pick
         return false
     }
 }
+
+/** Expands into more actions decided at run time (the world has changed since the sequence was built). */
+class Then(private val build: (CharacterSimulation) -> List<Action>) : Action("then") {
+    override fun start(s: CharacterSimulation) { s.injectActions(build(s)) }
+    override fun update(s: CharacterSimulation, dt: Float): Boolean = true
+}

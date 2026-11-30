@@ -29,7 +29,7 @@ class CompanionPreviewView(context: Context) : View(context) {
     var sizeDp = 64; set(v) { if (field != v) { field = v; rebuild() } }
 
     private val density = resources.displayMetrics.density
-    private val renderer = CharacterRenderer()
+    private var renderer: CharRenderer = CharacterRenderer()
     private val webPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var sim: CharacterSimulation? = null
     private var running = false
@@ -54,7 +54,10 @@ class CompanionPreviewView(context: Context) : View(context) {
         if (width == 0 || height == 0) return
         val size = sizeDp * density
         val b = ScreenBoundaryManager(Box(0f, 0f, width.toFloat(), height.toFloat()), size)
+        CustomCharacters.loadAll(context)
+        renderer.release(); renderer = RendererFactory.create(context, characterId)
         val s = CharacterSimulation(CharacterCatalog.capabilities(characterId), b, settings(), System.nanoTime())
+        CustomCharacters.get(characterId)?.let { s.handX = it.handX; s.handY = it.handY; s.feetY = it.feetY }
         s.physics.rest(b.center.left + b.center.width * 0.5f, b.center.bottom)
         s.surface = com.pocketpal.character.Surface.FLOOR
         sim = s; invalidate()

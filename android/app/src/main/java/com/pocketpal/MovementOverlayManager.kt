@@ -27,7 +27,7 @@ import com.pocketpal.character.SpeechKind
 import kotlin.math.hypot
 
 /** The character window content: renders the simulation's current pose. Window is character-sized (small). */
-class MovementCharacterView(context: Context, private val sim: CharacterSimulation, private val renderer: CharacterRenderer) : View(context) {
+class MovementCharacterView(context: Context, private val sim: CharacterSimulation, private val renderer: CharRenderer) : View(context) {
     var showStop = false
         set(v) { field = v; invalidate() }
     private val density = resources.displayMetrics.density
@@ -65,7 +65,7 @@ class MovementOverlayManager(
     private val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val density = context.resources.displayMetrics.density
     private val handler = Handler(Looper.getMainLooper())
-    private val renderer = CharacterRenderer()
+    private var renderer: CharRenderer = CharacterRenderer()
     private var cfg = OverlayConfig()
     private var sim: CharacterSimulation? = null
     private var charView: MovementCharacterView? = null
@@ -87,6 +87,8 @@ class MovementOverlayManager(
     override fun show(cfg: OverlayConfig, startVisible: Boolean) {
         if (isShowing) { applyConfig(cfg); setVisible(startVisible); return }
         this.cfg = cfg
+        CustomCharacters.loadAll(context)
+        renderer = RendererFactory.create(context, cfg.characterId)
         val b = bounds()
         val s = CharacterSimulation(CharacterCatalog.capabilities(cfg.characterId), b, settingsFrom(cfg), System.nanoTime())
         // Restore the last saved position (fraction of the free area).
@@ -97,7 +99,7 @@ class MovementOverlayManager(
                 NativeEventBridge.emit("reminderPoseReached") { putString("kind", kind.name) }
             override fun onSequence(name: String) = NativeEventBridge.emit("behaviorStarted") { putString("name", name) }
         }
-        applyGestureFlags(s)
+        applyGestureFlags(s); applyAttachment(s, cfg.characterId)
         sim = s
         val v = MovementCharacterView(context, s, renderer)
         v.alpha = cfg.opacity
@@ -118,6 +120,7 @@ class MovementOverlayManager(
 
     override fun applyConfig(cfg: OverlayConfig) {
         val s = sim ?: return
+        if (cfg.characterId != this.cfg.characterId) { renderer.release(); renderer = RendererFactory.create(context, cfg.characterId); applyAttachment(s, cfg.characterId) }
         val modeChanged = CharacterCatalog.modeFromString(cfg.displayMode) != s.settings.mode
         val sizeChanged = cfg.sizeDp != this.cfg.sizeDp
         this.cfg = cfg
@@ -157,6 +160,7 @@ class MovementOverlayManager(
         savePosition()
         stopLoops(); removeWeb()
         charView?.let { try { wm.removeViewImmediate(it) } catch (_: IllegalArgumentException) {} }
+        renderer.release()
         charView = null; charParams = null; sim = null
     }
 
@@ -172,6 +176,10 @@ class MovementOverlayManager(
         s.randomAnimations = c.randomAnimations
         s.reducedMotion = c.reducedMotion
         s.density = density
+    }
+
+    private fun applyAttachment(s: CharacterSimulation, id: String) {
+        CustomCharacters.get(id)?.let { s.handX = it.handX; s.handY = it.handY; s.feetY = it.feetY }
     }
 
     private fun applyGestureFlags(s: CharacterSimulation) { s.gesturesMove = cfg.gestureMovement }

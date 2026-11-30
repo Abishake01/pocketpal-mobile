@@ -17,7 +17,7 @@ class PocketPalModule(private val ctx: ReactApplicationContext) : ReactContextBa
 
     override fun getName() = "PocketPal"
 
-    override fun initialize() { NativeEventBridge.attach(ctx) }
+    override fun initialize() { NativeEventBridge.attach(ctx); CustomCharacters.loadAll(ctx) }
     override fun invalidate() { NativeEventBridge.detach() }
 
     @ReactMethod fun hasOverlayPermission(p: Promise) = p.resolve(permissions.hasOverlayPermission())
@@ -76,6 +76,20 @@ class PocketPalModule(private val ctx: ReactApplicationContext) : ReactContextBa
 
     @ReactMethod fun getCharacterReport(characterId: String, p: Promise) = guard(p) {
         p.resolve(CharacterManifestLoader.report(ctx, characterId))
+    }
+
+    /** Characters the host app supplied under assets/pocketpal/characters (rescans each call). */
+    @ReactMethod fun listCustomCharacters(p: Promise) = guard(p) {
+        val problems = CustomCharacters.loadAll(ctx)
+        val arr = Arguments.createArray()
+        for (d in CustomCharacters.all()) {
+            val m = Arguments.createMap(); m.putString("id", d.id); m.putString("name", d.name)
+            val caps = Arguments.createArray(); d.caps.forEach { caps.pushString(it.name) }; m.putArray("capabilities", caps)
+            arr.pushMap(m)
+        }
+        val out = Arguments.createMap(); out.putArray("characters", arr)
+        val pr = Arguments.createArray(); problems.forEach { pr.pushString(it) }; out.putArray("problems", pr)
+        p.resolve(out)
     }
 
     // Required by NativeEventEmitter.

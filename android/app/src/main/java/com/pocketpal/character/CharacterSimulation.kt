@@ -1,7 +1,9 @@
 package com.pocketpal.character
 
 import kotlin.math.abs
+import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -80,9 +82,18 @@ class CharacterSimulation(
 
     /** Play a named animation/movement on demand (in-app previews, quick actions). Returns false if unsupported here. */
     fun playDemo(name: String): Boolean {
-        val seq = behavior.demo(name) ?: return false
-        return startSequence(seq.name, seq.actions, priority = true)
+        val seq = behavior.demo(name)
+        if (seq != null) return startSequence(seq.name, seq.actions, priority = true)
+        // From the ceiling / a hanging web some demos are impossible; come down first, then play the demo from where he lands.
+        if (name in setOf("swing", "crawl", "jump") && (surface == Surface.CEILING || hangingFromWeb)) {
+            val drop: Action = if (hangingFromWeb) ReleaseWeb() else JumpTo(x, bounds.center.bottom)
+            return startSequence("demo_$name", listOf(drop, Then { behavior.demo(name)?.actions ?: emptyList() }), priority = true)
+        }
+        return false
     }
+
+    /** Puts [list] at the front of the running sequence (used by [Then]). */
+    fun injectActions(list: List<Action>) { for (a in list.reversed()) queue.addFirst(a) }
 
     fun crawlSpeed() = 70f * settings.density * settings.movementSpeed
 
@@ -256,8 +267,8 @@ class CharacterSimulation(
 
     private fun targetRotation(): Float = when {
         physics.motion == Motion.PENDULUM ->
-            if (hangingFromWeb) 180f - Math.toDegrees(physics.theta.toDouble()).toFloat()
-            else -Math.toDegrees(physics.theta.toDouble()).toFloat() * 0.7f
+            if (hangingFromWeb) 180f - (physics.theta * (180f / PI.toFloat()))
+            else -(physics.theta * (180f / PI.toFloat())) * 0.7f
         else -> when (surface) { Surface.LEFT_WALL -> 90f; Surface.RIGHT_WALL -> -90f; Surface.CEILING -> 180f; else -> 0f }
     }
 
@@ -271,11 +282,14 @@ class CharacterSimulation(
     /** World position of the web attach point: the hand normally, the feet while hanging upside down. */
     val attachX: Float get() = localToWorld(true)
     val attachY: Float get() = localToWorld(false)
+    /** Web attach points as fractions of character size (hand while swinging, feet while hanging). Characters may override via manifest. */
+    var handX = 0.28f; var handY = -0.10f; var feetY = 0.52f
+
     private fun localToWorld(isX: Boolean): Float {
         val sz = bounds.size
-        val lx = if (hangingFromWeb) 0f else 0.14f * sz * facing
-        val ly = if (hangingFromWeb) 0.45f * sz else -0.22f * sz
-        val r = Math.toRadians(rotation.toDouble())
+        val lx = if (hangingFromWeb) 0f else handX * sz * facing
+        val ly = if (hangingFromWeb) feetY * sz else handY * sz
+        val r = (rotation * (PI.toFloat() / 180f)).toDouble()
         return if (isX) (x + lx * cos(r) - ly * sin(r)).toFloat() else (y + lx * sin(r) + ly * cos(r)).toFloat()
     }
 
@@ -380,7 +394,7 @@ class CharacterSimulation(
     fun onFling(vxPx: Float, vyPx: Float): Boolean {
         if (!gesturesMove || held || physics.motion != Motion.REST) return false
         val d = settings.density
-        val speed = Math.hypot(vxPx.toDouble(), vyPx.toDouble()).toFloat()
+        val speed = hypot(vxPx, vyPx)
         if (speed < 600f * d) return false
         val dir = if (vxPx >= 0) 1 else -1
         if (Capability.CAN_SWING in caps && vyPx < -abs(vxPx) * 0.7f && sm.canEnter(CharState.WEB_SHOOT)) {

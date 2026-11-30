@@ -32,6 +32,7 @@ class FloatingPetService : Service(), OverlayWindowManager.Listener, ScreenState
     override fun onCreate() {
         super.onCreate()
         prefs = OverlayPrefs(this)
+        CustomCharacters.loadAll(this) // service can start with no JS runtime, so it registers custom characters itself
         permissions = NativePermissionManager(this)
         instance = this
     }

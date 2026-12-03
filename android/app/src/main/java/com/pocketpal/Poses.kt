@@ -30,7 +30,7 @@ internal fun poseFor(st: CharState, t: Float): Pose {
             Pose(armL = 120f + alt * 30f, armR = 120f - alt * 30f, legL = 40f - alt * 25f, legR = 40f + alt * 25f, bob = abs(alt) * 0.012f)
         CharState.JUMP -> Pose(armL = 150f, armR = 150f, legL = 40f, legR = 48f, squash = 1.06f, eye = 4f)
         CharState.FALL -> Pose(armL = 95f, armR = 100f, legL = 28f, legR = 34f, eye = 4f, mouth = 1f)
-        CharState.SUPERHERO_LANDING -> Pose(armL = 22f, armR = 125f, legL = 70f, legR = 20f, squash = 0.82f, bob = 0.10f, tilt = 10f)
+        CharState.SUPERHERO_LANDING -> Pose(armL = 24f, armR = 140f, legL = 70f, legR = 20f, squash = 1f, bob = 0.06f, tilt = 0f, eye = 5f, brow = 1f)
         CharState.SLEEPING -> Pose(armL = 15f, armR = 15f, tilt = 16f, eye = 2f, bob = 0.05f + breathe)
         CharState.WAVING -> Pose(armR = 145f + sin(t * 12f) * 22f, eye = 1f, bob = breathe)
         CharState.HAPPY -> Pose(armL = 150f, armR = 150f, eye = 1f, bob = -abs(sin(t * 7f)) * 0.06f, mouth = 1f)

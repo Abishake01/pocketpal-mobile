@@ -143,7 +143,7 @@ class CharacterSimulation(
         val allowed = idle && !held && !bubbleVisible && time >= blockedUntil
         // Modes with a resting stance (hanging, on a wall, asleep) return to it whenever idle, without waiting for the scheduler.
         if (allowed && time >= homeRetryAt) {
-            homeRetryAt = time + (if (settings.mode == DisplayMode.PATROL) 1.5f else 5f)
+            homeRetryAt = time + (if (settings.mode == DisplayMode.PATROL || (settings.mode == DisplayMode.FREE_ROAMING && Capability.CAN_SWING !in caps)) 1.5f else 5f)
             if (!settings.reducedMotion) behavior.homeSequence()?.let { if (startSequence(it.name, it.actions)) return }
         }
         scheduler.tick(dt, paused = !allowed)

@@ -1,7 +1,8 @@
 import React, {useRef} from 'react';
 import {Image, Pressable, ScrollView, Switch, Text, View} from 'react-native';
 import {useTheme} from '../theme/ThemeProvider';
-import {Body, Button, Card, Screen, SectionTitle, TextField} from '../components/ui';
+import {Body, Button, Card, SectionTitle, TextField} from '../components/ui';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Chips, Stepper, ToggleRow} from '../components/controls';
 import {CompanionPreview, PreviewHandle} from '../components/CompanionPreview';
 import {Icon} from '../components/Icon';
@@ -51,6 +52,7 @@ function Picker({items, activeId, onSelect}: {items: typeof CHARACTERS; activeId
 
 export default function CompanionsScreen() {
   const {colors} = useTheme();
+  const insets = useSafeAreaInsets();
   const prefs = usePrefs();
   const preview = useRef<PreviewHandle>(null);
   const {status, refresh} = usePermissions();
@@ -74,22 +76,25 @@ export default function CompanionsScreen() {
   const tryList = [...TRY, ...(swings ? HERO_TRY : []), ...powerList];
 
   return (
-    <Screen title="Companions" subtitle="Pick a friend, then make them yours">
+    <View style={{flex: 1, backgroundColor: colors.bg}}>
+      {/* The live stage stays pinned at the top so every animation you try is visible while you scroll the rest. */}
+      <View style={{paddingTop: insets.top + spacing.xs, paddingHorizontal: spacing.md, paddingBottom: spacing.sm}}>
       <Card style={{backgroundColor: colors.hero, padding: 0, overflow: 'hidden'}}>
-        <CompanionPreview ref={preview} style={{height: 270}} characterId={character.id} movement={m} sizeDp={Math.min(prefs.characterSize, 88)} reducedMotion={prefs.reducedMotion}
-          mode={mode === 'bubble' ? 'floating' : mode} frequency={m.frequency} gestures={m.gestureMovement} />
-        <View style={{padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm}}>
-          <View style={{flex: 1}}>
-            <Text style={[type.heading, {color: colors.heroText}]}>{character.name}</Text>
-            <Text style={[type.caption, {color: colors.heroText, opacity: 0.8}]}>{character.blurb}</Text>
+          <CompanionPreview ref={preview} style={{height: 220}} characterId={character.id} movement={m} sizeDp={Math.min(prefs.characterSize, 88)} reducedMotion={prefs.reducedMotion}
+            mode={mode === 'bubble' ? 'floating' : mode} frequency={m.frequency} gestures={m.gestureMovement} />
+          <View style={{padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm}}>
+            <View style={{flex: 1}}>
+              <Text style={[type.heading, {color: colors.heroText}]}>{character.name}</Text>
+              <Text style={[type.caption, {color: colors.heroText, opacity: 0.8}]}>{character.blurb}</Text>
+            </View>
+            <View style={{alignItems: 'center'}}>
+              <Switch accessibilityLabel="Show this companion on my screen" value={!!status?.overlayRunning} disabled={!PocketPal.isAvailable} onValueChange={async on => { await setOverlay(on); refresh(); }} />
+              <Text style={[type.caption, {color: colors.heroText}]}>On screen</Text>
+            </View>
           </View>
-          <View style={{alignItems: 'center'}}>
-            <Switch accessibilityLabel="Show this companion on my screen" value={!!status?.overlayRunning} disabled={!PocketPal.isAvailable} onValueChange={async on => { await setOverlay(on); refresh(); }} />
-            <Text style={[type.caption, {color: colors.heroText}]}>On screen</Text>
-          </View>
-        </View>
-      </Card>
-
+        </Card>
+      </View>
+      <ScrollView contentContainerStyle={{paddingHorizontal: spacing.md, paddingBottom: spacing.xl * 2, gap: spacing.md}} keyboardShouldPersistTaps="handled">
       <Picker items={CORE_CHARACTERS} activeId={character.id} onSelect={select} />
 
       <SectionTitle>Marvel heroes</SectionTitle>
@@ -140,6 +145,7 @@ export default function CompanionsScreen() {
       </Card>
       <Body muted>Changes apply to the floating companion right away.</Body>
       <Button label="Reset this look" variant="ghost" onPress={() => apply({characterSize: 96, characterOpacity: 1, movement: {frequency: 'normal', movementSpeed: 1, swingSpeed: 1, webLength: 0.55, hangingDepth: 0.25}})} />
-    </Screen>
+      </ScrollView>
+    </View>
   );
 }

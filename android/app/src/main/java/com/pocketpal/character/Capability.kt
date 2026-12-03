@@ -11,7 +11,7 @@ enum class Capability {
 enum class DisplayMode { FLOATING, HANGING, WALL_CRAWLER, WEB_SWING, FREE_ROAMING, SLEEP, PATROL }
 
 enum class Frequency(val minSec: Float, val maxSec: Float) {
-    CALM(180f, 300f), NORMAL(60f, 120f), ACTIVE(15f, 30f), MANUAL(0f, 0f)
+    CALM(60f, 120f), NORMAL(20f, 40f), ACTIVE(8f, 16f), MANUAL(0f, 0f)
 }
 
 data class MovementSettings(

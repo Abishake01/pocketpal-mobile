@@ -47,7 +47,9 @@ class CharacterRenderer : CharRenderer {
         if (sxTurn < 1f) c.scale(sxTurn, 1f)
         if (side) { drawSide(c, u, t); c.restore(); return }
 
-        for (s in intArrayOf(-1, 1)) limb(c, s * 0.085f * u, 0.36f * u, if (s < 0) pose.legL else pose.legR, 0.2f * u, s, blue, 0.1f * u, u, false)
+        val crouch = when { sm.current == CharState.SUPERHERO_LANDING -> if (sm.previous == CharState.SUPERHERO_LANDING) 1f else sm.blend; sm.previous == CharState.SUPERHERO_LANDING -> 1f - sm.blend; else -> 0f }
+        if (crouch >= 0.5f) crouchLegs(c, u)
+        else for (s in intArrayOf(-1, 1)) limb(c, s * 0.085f * u, 0.36f * u, if (s < 0) pose.legL else pose.legR, 0.2f * u, s, blue, 0.1f * u, u, false)
         for (s in intArrayOf(-1, 1)) limb(c, s * 0.19f * u, 0.17f * u, if (s < 0) pose.armL else pose.armR, 0.26f * u, s, red, 0.085f * u, u, true)
         torso(c, u)
         head(c, u, pose, t)
@@ -176,6 +178,22 @@ class CharacterRenderer : CharRenderer {
             6 -> { oval.set(-0.022f * u, my - 0.02f * u, 0.022f * u, my + 0.04f * u); c.drawOval(oval, fill) }
             7 -> { for (i in 0..8) { val x = (-0.06f + i * 0.015f) * u; val y = my + sin(i * 1.4f + t * 20f) * 0.012f * u; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }; c.drawPath(path, stroke) }
         }
+    }
+
+    /** Superhero landing legs: left leg kneels (knee on the ground, shin tucked back), right leg bent in front with the foot flat. Same maths as crouchLegs in web/render.ts. */
+    private fun crouchLegs(c: Canvas, u: Float) {
+        val hx = 0.085f * u; val hy = 0.36f * u; val floor = 0.45f * u; val len = 0.15f * u; val thick = 0.1f * u; val d = floor - hy
+        fun seg(ax: Float, ay: Float, bx: Float, by: Float, fx: Float, fy: Float) {
+            path.reset(); path.moveTo(ax, ay); path.lineTo(bx, by); path.lineTo(fx, fy)
+            stroke.style = Paint.Style.STROKE; stroke.strokeCap = Paint.Cap.ROUND; stroke.strokeJoin = Paint.Join.ROUND
+            stroke.color = ink; stroke.strokeWidth = thick + 0.056f * u; c.drawPath(path, stroke)
+            stroke.color = blue; stroke.strokeWidth = thick; c.drawPath(path, stroke)
+            val cx = fx + thick * 0.15f; val cy = fy + thick * 0.15f
+            oval.set(cx - thick * 0.78f, cy - thick * 0.55f, cx + thick * 0.78f, cy + thick * 0.55f)
+            path.reset(); path.addOval(oval, Path.Direction.CW); outline(c, u, path, red)
+        }
+        seg(-hx, hy, -hx - 0.8f * len, hy + d * 0.85f, -hx + 0.15f * len, floor)
+        seg(hx, hy, hx + 0.85f * len, hy - 0.02f * u, hx + 0.8f * len, floor)
     }
 
     private fun limb(c: Canvas, sx: Float, sy: Float, angleDeg: Float, len: Float, side: Int, color: Int, thick: Float, u: Float, fist: Boolean) {

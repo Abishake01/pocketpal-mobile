@@ -217,7 +217,16 @@ class CharacterBehaviorEngine(private val s: CharacterSimulation) {
     }
 
     /** What to do right now to reach the resting stance of the current display mode, or null if already there. */
+    /** Free roaming: characters that cannot swing walk and say hi like patrol (with powers now and then); web-slingers alternate walking with swings. */
+    private fun roamHome(): Sequence? = when {
+        !has(Capability.CAN_WALK) -> null
+        !has(Capability.CAN_SWING) -> patrolSequence()
+        s.surface == Surface.FLOOR && s.rng.nextFloat() < 0.5f -> patrolSequence()
+        else -> null
+    }
+
     fun homeSequence(): Sequence? = when (s.settings.mode) {
+        DisplayMode.FREE_ROAMING -> roamHome()
         DisplayMode.HANGING -> when {
             !has(Capability.CAN_HANG) || s.hangingFromWeb -> null
             onCeiling -> Sequence("home_hang", listOf(LowerHang(1f)))

@@ -70,16 +70,22 @@ export function TimeStepper({label, value, onChange, minuteStep = 5}: {label: st
   const btn = (txt: string, a11y: string, fn: () => void) => (
     <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={fn} style={[styles.stepBtn, {backgroundColor: colors.surfaceAlt}]}><Text style={[type.heading, {color: colors.primary}]}>{txt}</Text></Pressable>
   );
+  const group = (hh: boolean) => (
+    <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
+      {btn('−', hh ? `${label} earlier by an hour` : `${label} earlier by ${minuteStep} minutes`, () => (hh ? set(h - 1, m) : set(h, m - minuteStep)))}
+      <Text style={[type.heading, {color: colors.text, minWidth: 34, textAlign: 'center'}]}>{String(hh ? h : m).padStart(2, '0')}</Text>
+      {btn('+', hh ? `${label} later by an hour` : `${label} later by ${minuteStep} minutes`, () => (hh ? set(h + 1, m) : set(h, m + minuteStep)))}
+    </View>
+  );
+  // label on top, picker below: a narrow phone cannot fit label + four buttons on one line
   return (
-    <View style={styles.row}>
-      <Text style={[type.body, {color: colors.text, flex: 1}]}>{label}</Text>
-      {btn('−', `${label} earlier by an hour`, () => set(h - 1, m))}
-      <Text style={[type.heading, {color: colors.text, minWidth: 28, textAlign: 'center'}]}>{String(h).padStart(2, '0')}</Text>
-      {btn('+', `${label} later by an hour`, () => set(h + 1, m))}
-      <Text style={[type.heading, {color: colors.textMuted}]}>:</Text>
-      {btn('−', `${label} earlier by ${minuteStep} minutes`, () => set(h, m - minuteStep))}
-      <Text style={[type.heading, {color: colors.text, minWidth: 28, textAlign: 'center'}]}>{String(m).padStart(2, '0')}</Text>
-      {btn('+', `${label} later by ${minuteStep} minutes`, () => set(h, m + minuteStep))}
+    <View style={{paddingVertical: 6, gap: 6}}>
+      <Text style={[type.body, {color: colors.text}]}>{label}</Text>
+      <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
+        {group(true)}
+        <Text style={[type.heading, {color: colors.textMuted}]}>:</Text>
+        {group(false)}
+      </View>
     </View>
   );
 }

@@ -7,7 +7,7 @@ export function buildOverlayConfig(p: Prefs): OverlayConfig {
     characterId: p.activeCharacterId,
     sizeDp: p.characterSize,
     opacity: p.characterOpacity,
-    displayMode: p.displayMode,
+    displayMode: p.displayMode === 'bubble' ? 'patrol' : p.displayMode, // 'bubble' was the old static default: always walk and say hi
     snapToEdge: p.snapToEdge,
     reducedMotion: p.reducedMotion,
     batterySaver: p.batterySaver,

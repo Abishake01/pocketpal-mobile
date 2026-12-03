@@ -109,15 +109,19 @@ class EffectsPainter {
                     strokeC(Color.WHITE, size * 0.025f, a); c.drawPath(path, stroke)
                 }
                 "shockwave" -> {
-                    val big = e.variant == "big"; val rad = size * (if (big) 2.4f else 1.2f) * p; val a = 1f - p
-                    for (i in 0 until (if (big) 2 else 1)) {
-                        val rr = rad * (1f - i * 0.35f); if (rr <= 0f) continue
-                        strokeC(Color.parseColor(if (big) "#E7C9A0" else "#F2F2F2"), size * (if (big) 0.09f else 0.05f) * (1f - p * 0.6f), a * (1f - i * 0.3f))
-                        rect.set(e.x - rr, e.y - rr * 0.22f, e.x + rr, e.y + rr * 0.22f); c.drawOval(rect, stroke)
+                    val big = e.variant == "big"; val rad = size * (if (big) 2.4f else 1.5f) * p; val a = 1f - p
+                    val cy = e.y - size * 0.12f // lifted a little so the ring is never cut off by the bottom edge / nav bar
+                    // soft dust cloud (filled) under the rings so the landing reads even on a busy screen
+                    fillC(Color.parseColor(if (big) "#D8C3A0" else "#E4E4EA"), a * 0.35f)
+                    rect.set(e.x - rad, cy - rad * 0.26f, e.x + rad, cy + rad * 0.26f); c.drawOval(rect, fill)
+                    for (i in 0 until (if (big) 3 else 2)) {
+                        val rr = rad * (1f - i * 0.28f); if (rr <= 0f) continue
+                        strokeC(Color.parseColor(if (big) "#F1DDB8" else "#FFFFFF"), size * (if (big) 0.12f else 0.08f) * (1f - p * 0.6f), a * (1f - i * 0.25f))
+                        rect.set(e.x - rr, cy - rr * 0.26f, e.x + rr, cy + rr * 0.26f); c.drawOval(rect, stroke)
                     }
-                    if (big) { strokeC(Color.parseColor("#6B4A2E"), 5f, a); for (d in intArrayOf(-1, 1)) for (i in 0 until 3) { val k = min(1f, p * 2f); c.drawLine(e.x + d * size * (0.2f + i * 0.25f) * k, e.y, e.x + d * size * (0.3f + i * 0.25f) * k, e.y + size * 0.08f * (if (i % 2 == 1) 1f else -1f), stroke) } }
-                    fillC(Color.parseColor("#E9D8C0"), a * 0.7f)
-                    for (i in 0 until 6) { val ang = PI.toFloat() + i * PI.toFloat() / 5f; c.drawCircle(e.x + cos(ang) * rad * 0.8f, e.y - sin(ang) * rad * 0.36f - p * size * 0.2f, max(0.5f, size * 0.04f * (1f - p)), fill) }
+                    if (big) { strokeC(Color.parseColor("#6B4A2E"), 6f, a); for (d in intArrayOf(-1, 1)) for (i in 0 until 3) { val k = min(1f, p * 2f); c.drawLine(e.x + d * size * (0.2f + i * 0.25f) * k, cy, e.x + d * size * (0.3f + i * 0.25f) * k, cy + size * 0.08f * (if (i % 2 == 1) 1f else -1f), stroke) } }
+                    fillC(Color.parseColor("#F2E6D2"), a * 0.85f)
+                    for (i in 0 until 8) { val ang = PI.toFloat() + i * PI.toFloat() / 7f; c.drawCircle(e.x + cos(ang) * rad * 0.8f, cy - sin(ang) * rad * 0.4f - p * size * 0.25f, max(1f, size * 0.05f * (1f - p)), fill) }
                 }
                 "impact" -> { burst(c, e.x, e.y, size * (0.12f + 0.18f * p), Color.parseColor("#FFD84A"), 1f - p); fillC(Color.WHITE, 1f - p); c.drawCircle(e.x, e.y, size * 0.05f * (1f - p), fill) }
                 "portal" -> {

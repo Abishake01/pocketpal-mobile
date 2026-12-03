@@ -27,7 +27,7 @@ import com.pocketpal.character.SpeechKind
 import kotlin.math.hypot
 
 /** The character window content: renders the simulation's current pose. Window is character-sized (small). */
-class MovementCharacterView(context: Context, private val sim: CharacterSimulation, private val renderer: CharRenderer) : View(context) {
+class MovementCharacterView(context: Context, private val sim: CharacterSimulation, var renderer: CharRenderer) : View(context) {
     var showStop = false
         set(v) { field = v; invalidate() }
     private val density = resources.displayMetrics.density
@@ -131,7 +131,7 @@ class MovementOverlayManager(
 
     override fun applyConfig(cfg: OverlayConfig) {
         val s = sim ?: return
-        if (cfg.characterId != this.cfg.characterId) { renderer.release(); renderer = RendererFactory.create(context, cfg.characterId); applyAttachment(s, cfg.characterId); s.persona = cfg.characterId }
+        if (cfg.characterId != this.cfg.characterId) { renderer.release(); renderer = RendererFactory.create(context, cfg.characterId); charView?.renderer = renderer; applyAttachment(s, cfg.characterId); s.persona = cfg.characterId; charView?.invalidate() }
         val modeChanged = CharacterCatalog.modeFromString(cfg.displayMode) != s.settings.mode
         val sizeChanged = cfg.sizeDp != this.cfg.sizeDp
         this.cfg = cfg

@@ -250,7 +250,7 @@ class CharacterSimulation(
         if (impact > 650f * settings.density && sm.canEnter(CharState.SUPERHERO_LANDING)) {
             sm.tryEnter(CharState.SUPERHERO_LANDING); landingUntil = time + 0.7f
             // every superhero landing kicks up a dust ring (bigger for smashers)
-            spawn("shockwave", x, y + 0.5f * bounds.size, 0f, 0f, 0.8f, 1, if (Capability.CAN_SMASH in caps) "big" else "small")
+            spawn("shockwave", x, y + 0.5f * bounds.size, 0f, 0f, 1.1f, 1, if (Capability.CAN_SMASH in caps) "big" else "small")
         } else if (sm.canEnter(CharState.IDLE)) sm.tryEnter(CharState.IDLE)
     }
 

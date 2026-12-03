@@ -39,6 +39,13 @@ internal fun poseFor(st: CharState, t: Float): Pose {
         CharState.STRETCHING -> Pose(armL = 172f, armR = 172f, tilt = sin(t * 2f) * 6f, eye = 1f, legL = 12f, legR = 12f)
         CharState.TIRED -> Pose(armL = 6f, armR = 6f, tilt = 9f, eye = 3f, bob = 0.04f, mouth = 2f)
         CharState.THINKING -> Pose(armR = 112f, armL = 20f, tilt = -6f, eye = 0f, mouth = 2f)
+        CharState.FLY -> Pose(armL = 158f, armR = 158f, legL = 12f, legR = 20f, tilt = -7f, bob = sin(t * 3f) * 0.035f - 0.02f, eye = 4f, mouth = 1f)
+        CharState.SHOOT -> Pose(armR = 98f, armL = 42f, legL = 14f, legR = 18f, tilt = -3f, mouth = 2f, brow = 1f)
+        CharState.THROW -> Pose(armR = 162f, armL = 40f, legL = 20f, legR = 12f, tilt = 7f, eye = 5f, mouth = 1f, brow = 1f)
+        CharState.FIGHT -> { val a = sin(t * 13f); Pose(armR = 100f + a * 32f, armL = 74f - a * 32f, legL = 26f, legR = 22f, squash = 0.97f, tilt = a * 3f, eye = 5f, mouth = 5f, brow = 1f) }
+        CharState.SMASH -> { val a = (sin(t * 9f) + 1f) / 2f; Pose(armL = 40f + a * 130f, armR = 40f + a * 130f, legL = 24f, legR = 24f, squash = 0.9f + a * 0.1f, eye = 5f, mouth = 4f, brow = 1f) }
+        CharState.CAST -> Pose(armL = 100f + sin(t * 7f) * 40f, armR = 100f - sin(t * 7f) * 40f, legL = 10f, legR = 10f, mouth = 2f, brow = 3f)
+        CharState.SHRINK -> Pose(armL = 28f, armR = 28f, eye = 4f, mouth = 1f)
         CharState.WALK -> { val a = sin(t * 10f); Pose(armL = 28f - a * 26f, armR = 28f + a * 26f, legL = 18f + a * 30f, legR = 18f - a * 30f, bob = abs(a) * 0.03f) }
         CharState.SAD -> Pose(armL = 6f, armR = 6f, tilt = 5f, bob = 0.035f, eye = 6f, mouth = 3f, brow = 2f)
         CharState.ANGRY -> Pose(armL = 38f, armR = 38f, legL = 14f, legR = 14f, tilt = sin(t * 34f) * 1.6f, eye = 5f, mouth = 5f, brow = 1f)

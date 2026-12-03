@@ -1,5 +1,5 @@
 import {MESSAGES, pickMessage, EventKey, PersonalityId} from '../src/personality/messages';
-import {CHARACTERS, hasMovement} from '../src/characters/catalog';
+import {CHARACTERS, MARVEL_HEROES, hasMovement} from '../src/characters/catalog';
 
 describe('personality messages', () => {
   const events = Object.keys(MESSAGES.superhero) as EventKey[];
@@ -34,13 +34,24 @@ describe('personality messages', () => {
 
 describe('character catalog', () => {
   it('the original eight characters walk and hop but never swing, hang or crawl', () => {
-    const old = CHARACTERS.filter(c => c.id !== 'spiderman');
+    const old = CHARACTERS.filter(c => c.id !== 'spiderman' && c.group !== 'marvel');
     expect(old).toHaveLength(8);
     for (const c of old) {
       expect(c.capabilities).toEqual(expect.arrayContaining(['CAN_WALK', 'CAN_JUMP']));
       expect(c.capabilities).not.toContain('CAN_SWING');
       expect(hasMovement(c)).toBe(true);
     }
+  });
+  it('lists the 13 Marvel heroes separately, each with a signature power', () => {
+    expect(MARVEL_HEROES).toHaveLength(13);
+    for (const h of MARVEL_HEROES) {
+      expect(h.power).toBeTruthy();
+      expect(h.capabilities).toEqual(expect.arrayContaining(['CAN_WALK', 'CAN_JUMP']));
+      expect(hasMovement(h)).toBe(true);
+    }
+    expect(MARVEL_HEROES.find(h => h.id === 'ironman')!.capabilities).toEqual(expect.arrayContaining(['CAN_FLY', 'CAN_SHOOT']));
+    expect(MARVEL_HEROES.find(h => h.id === 'thor')!.capabilities).toEqual(expect.arrayContaining(['CAN_FLY', 'CAN_THROW']));
+    expect(MARVEL_HEROES.find(h => h.id === 'hulk')!.capabilities).toContain('CAN_SMASH');
   });
   it('declares Spider-Man capabilities from the spec', () => {
     const s = CHARACTERS.find(c => c.id === 'spiderman')!;

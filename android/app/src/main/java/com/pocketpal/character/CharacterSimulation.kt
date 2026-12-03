@@ -39,6 +39,8 @@ class CharacterSimulation(
     val scheduler = CharacterMovementScheduler(rng)
     private val behavior = CharacterBehaviorEngine(this)
     var listener: SimListener? = null
+    /** Which character this is (e.g. "hawkeye"); only used to pick the flavour of a power (arrow vs repulsor vs beam...). Set by the host. */
+    var persona: String = ""
 
     val x: Float get() = physics.x
     val y: Float get() = physics.y
@@ -52,6 +54,16 @@ class CharacterSimulation(
     var gesturesMove = true
     var hangingFromWeb = false
     var sequenceName: String? = null; private set
+
+    /** Visual effects in flight (arrows, bolts, shockwaves, portals...). Positions are screen pixels; renderers draw them from [simTime]. */
+    class Effect(val kind: String, val x: Float, val y: Float, val x2: Float, val y2: Float, val born: Float, val life: Float, val dir: Int, val variant: String)
+    val effects = ArrayList<Effect>()
+    val simTime: Float get() = time
+    fun spawn(kind: String, x: Float, y: Float, x2: Float, y2: Float, life: Float, dir: Int = 1, variant: String = "") { effects.add(Effect(kind, x, y, x2, y2, time, life, dir, variant)) }
+    /** Drawn size factor (1 = normal): shrinking heroes and portal teleports. Renderers scale around the feet. */
+    var scale = 1f
+    /** Degrees per second of an in-air flip (0 = none). */
+    var spinSpeed = 0f
     val state: CharState get() = sm.current
 
     private var current: Action? = null
@@ -99,7 +111,7 @@ class CharacterSimulation(
 
     val needsFrames: Boolean
         get() = held || current != null || queue.isNotEmpty() || pending != null || physics.motion != Motion.REST ||
-            sm.blend < 1f || time < landingUntil || web != null || abs(angleDiff(targetRotation(), rotation)) > 0.5f
+            sm.blend < 1f || time < landingUntil || web != null || effects.isNotEmpty() || scale != 1f || spinSpeed != 0f || abs(angleDiff(targetRotation(), rotation)) > 0.5f
 
     // ---------------------------------------------------------------- stepping
 
@@ -108,6 +120,7 @@ class CharacterSimulation(
         time += dt
         sm.update(dt)
         tickWeb(dt)
+        if (effects.isNotEmpty()) effects.removeAll { time > it.born + it.life }
         if (!held) {
             val c = physics.step(dt)
             if (c != Collision.NONE) onCollision(c)
@@ -123,7 +136,7 @@ class CharacterSimulation(
     }
 
     /** Called at ~1 Hz by the host while resting: only advances the autonomy clock. */
-    fun idleTick(dtSec: Float) { time += dtSec; autonomy(dtSec) }
+    fun idleTick(dtSec: Float) { time += dtSec; if (effects.isNotEmpty()) effects.removeAll { time > it.born + it.life }; autonomy(dtSec) }
 
     private fun autonomy(dt: Float) {
         val idle = current == null && queue.isEmpty() && pending == null && safeToStart() && time >= landingUntil
@@ -236,6 +249,8 @@ class CharacterSimulation(
         web?.retracting = true
         if (impact > 650f * settings.density && sm.canEnter(CharState.SUPERHERO_LANDING)) {
             sm.tryEnter(CharState.SUPERHERO_LANDING); landingUntil = time + 0.7f
+            // every superhero landing kicks up a dust ring (bigger for smashers)
+            spawn("shockwave", x, y + 0.5f * bounds.size, 0f, 0f, 0.8f, 1, if (Capability.CAN_SMASH in caps) "big" else "small")
         } else if (sm.canEnter(CharState.IDLE)) sm.tryEnter(CharState.IDLE)
     }
 
@@ -276,7 +291,8 @@ class CharacterSimulation(
 
     private fun updateRotation(dt: Float) {
         val maxStep = (if (physics.motion == Motion.PENDULUM) 2000f else 720f) * dt
-        rotation += angleDiff(targetRotation(), rotation).coerceIn(-maxStep, maxStep)
+        if (spinSpeed != 0f) rotation += spinSpeed * dt
+        else rotation += angleDiff(targetRotation(), rotation).coerceIn(-maxStep, maxStep)
     }
 
     /** World position of the web attach point: the hand normally, the feet while hanging upside down. */

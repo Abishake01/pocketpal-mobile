@@ -4,7 +4,7 @@
 | Tab | What it does |
 |---|---|
 | **Home** | Live companion (walks the bottom saying hi; tap head = star ring, body = tickle), floating ON/OFF, drink / break / add-reminder buttons, water ring, screen time + "in a row now", next reminder, habits done, daily summary (real numbers only), focus timer, permission cards |
-| **Companions** | Live stage, character picker (9 characters), try every animation and expression, name, display mode, auto-movement frequency, size, transparency, speeds, web settings (Spider-Man), toggles. Changes apply to the floating companion immediately |
+| **Companions** | Live stage, character picker (9 characters + a separate Marvel heroes section: 13 heroes with powers), try every animation and expression, name, display mode, auto-movement frequency, size, transparency, speeds, web settings (Spider-Man), toggles. Changes apply to the floating companion immediately |
 | **Reminders** | 8 built-in habit templates (only screen-time and water on by default) + your own reminders: once / every X min / every X hours / daily / weekly / selected days / after X min of phone use, active hours, priority, snooze, sound, vibration, custom message, character action, "send test now" |
 | **Insights** | Today's screen time, week chart, longest run, breaks, top apps, water week, completion rate, focus sessions, plain-language comparison vs yesterday. Empty / permission-denied / error states. Only recorded data, never invented |
 | **Settings** | Name, personality, theme, quiet hours, water goal + glass size, screen-time threshold (15/30/45/60/custom) + break length, excluded apps, battery saver, reduced motion, permission status + fixes, privacy (clear usage history, reset all data) |

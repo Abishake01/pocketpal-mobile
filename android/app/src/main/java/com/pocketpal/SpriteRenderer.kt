@@ -26,6 +26,8 @@ class SpriteRenderer(private val context: Context, private val def: CustomCharac
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val dst = RectF()
     private var single: String? = null
+    /** Share of the window the image fills (0.9 default; pre-rendered hero frames use 1.0 because their padding is built in). */
+    private val fit: Float = def.manifest.optDouble("fit", 0.9).toFloat()
 
     init {
         val m = def.manifest
@@ -53,6 +55,7 @@ class SpriteRenderer(private val context: Context, private val def: CustomCharac
         CharState.STRETCHING -> "stretching"; CharState.TIRED -> "tired"; CharState.THINKING -> "thinking"; CharState.CELEBRATING -> "celebrating"
         CharState.WALK -> "walk"; CharState.SAD -> "sad"; CharState.ANGRY -> "angry"; CharState.CUTE -> "cute"; CharState.SURPRISED -> "surprised"
         CharState.LAUGHING -> "laughing"; CharState.WINK -> "wink"; CharState.DIZZY -> "dizzy"; CharState.SCARED -> "scared"
+        CharState.FLY -> "fly"; CharState.SHOOT -> "shoot"; CharState.THROW -> "throw"; CharState.FIGHT -> "fight"; CharState.SMASH -> "smash"; CharState.CAST -> "cast"; CharState.SHRINK -> "shrink"
     }
 
     private fun bitmap(file: String): Bitmap? = cache.getOrPut(file) {
@@ -80,7 +83,7 @@ class SpriteRenderer(private val context: Context, private val def: CustomCharac
     override fun draw(c: Canvas, w: Float, sim: CharacterSimulation, t: Float) {
         val sm = sim.sm
         val (bmp, dedicated) = pick(sm.current, t)
-        if (bmp == null) return
+        if (bmp == null || sim.scale <= 0.01f) return
         var bob = 0f; var tilt = 0f; var sx = 1f; var sy = 1f
         if (!dedicated) when (sm.current) {
             CharState.SLEEPING -> { tilt = 12f; bob = 0.04f }
@@ -95,12 +98,13 @@ class SpriteRenderer(private val context: Context, private val def: CustomCharac
             else -> bob = sin(t * 2.2f) * 0.012f
         }
         c.save()
+        if (sim.scale != 1f) { c.translate(w / 2f, w * 0.93f); c.scale(sim.scale, sim.scale); c.translate(-w / 2f, -w * 0.93f) } // shrink / grow around the feet
         c.translate(w / 2f, w / 2f)
         c.rotate(sim.rotation)
         c.scale(sim.facing.toFloat(), 1f)
         c.translate(0f, bob * w); c.rotate(tilt); c.scale(sx, sy)
         // Fit the image inside 90% of the box, preserving its aspect ratio.
-        val k = minOf(w * 0.9f / bmp.width, w * 0.9f / bmp.height)
+        val k = minOf(w * fit / bmp.width, w * fit / bmp.height)
         val hw = bmp.width * k / 2f; val hh = bmp.height * k / 2f
         dst.set(-hw, -hh, hw, hh)
         c.drawBitmap(bmp, null, dst, paint)

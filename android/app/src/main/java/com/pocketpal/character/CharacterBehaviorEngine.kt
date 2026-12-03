@@ -57,6 +57,8 @@ class CharacterBehaviorEngine(private val s: CharacterSimulation) {
         { listOf(Hold(st, sec)) })
 
     private fun templates(): List<T> = listOf(
+        // Signature powers: flight + dive-landing, arrows, repulsors, shields, smashes, combos, portals, shrinking
+        T("hero_power", w(free = 5f), { onGround && powers().isNotEmpty() }) { val l = powers(); l[s.rng.nextInt(l.size)].second },
         // Example sequence 1: Idle → Web shoot → Swing → Wall attach → Wall crawl → Idle
         T("swing_wall_crawl", w(free = 3f, web = 3f), { canSwingHere && has(Capability.CAN_WALL_CRAWL) }) {
             val d = inwardDir()
@@ -112,6 +114,34 @@ class CharacterBehaviorEngine(private val s: CharacterSimulation) {
         fidget("angry", CharState.ANGRY, 2f, float = 1f), fidget("scared", CharState.SCARED, 1.8f, float = 1f),
     )
 
+    private fun shootPower() = when (s.persona) { "hawkeye" -> "arrow"; "captainmarvel", "vision" -> "beam"; "wasp" -> "sting"; else -> "repulsor" }
+    private fun throwPower() = if (s.persona == "thor") "hammer" else "shield"
+    private fun rx(): Float { val c = s.bounds.center; return c.left + s.rng.nextFloat() * c.width }
+
+    /** Fly up, cross the screen, then dive: a powered dive always ends in a superhero landing (with a dust ring). */
+    private fun flyLand(): List<Action> {
+        val c = s.bounds.center; val top = c.top + c.height * (0.12f + 0.2f * s.rng.nextFloat())
+        val a = ArrayList<Action>()
+        if (s.persona == "thor") a.add(Zap())
+        a.add(FlyTo(s.x.coerceIn(c.left, c.right), top, 1.1f)); a.add(FlyTo(rx(), top + c.height * 0.1f)); a.add(Hold(CharState.FLY, 0.35f))
+        a.add(DiveLand()); a.add(Hold(CharState.IDLE, 0.4f)); return a
+    }
+
+    /** Every power this character has, as ready-to-run action lists (empty for characters without powers). */
+    fun powers(): List<Pair<String, List<Action>>> {
+        val out = ArrayList<Pair<String, List<Action>>>(); val c = s.bounds.center
+        val far = if (s.x < (c.left + c.right) / 2f) c.right - c.width * 0.08f else c.left + c.width * 0.08f
+        val inward = if (s.x < (c.left + c.right) / 2f) 1f else -1f
+        if (has(Capability.CAN_FLY)) out.add("fly_land" to flyLand())
+        if (has(Capability.CAN_SHOOT)) out.add("shoot" to listOf(Fire(shootPower()), Hold(CharState.IDLE, 0.3f)))
+        if (has(Capability.CAN_THROW)) out.add("throw" to listOf(Fire(throwPower()), Hold(CharState.IDLE, 0.3f)))
+        if (has(Capability.CAN_FIGHT)) out.add("fight" to (listOf<Action>(Combo(2.0f)) + (if (has(Capability.CAN_JUMP)) listOf(Flip(inward * c.width * 0.25f)) else emptyList()) + Hold(CharState.IDLE, 0.4f)))
+        if (has(Capability.CAN_SMASH) && has(Capability.CAN_JUMP)) out.add("smash" to listOf(JumpTo(far, c.bottom, hopMul = 2.4f), Smash(), Hold(CharState.ANGRY, 1.0f)))
+        if (has(Capability.CAN_CAST)) out.add("portal" to listOf(Teleport(rx(), c.top + c.height * (0.2f + 0.6f * s.rng.nextFloat())), Hold(CharState.IDLE, 0.6f)))
+        if (has(Capability.CAN_SHRINK)) out.add("shrink" to listOf(SetScale(0.35f), WalkTo(far, 1.0f), SetScale(1f), Hold(CharState.HAPPY, 0.8f)))
+        return out
+    }
+
     private val pleasant = listOf(CharState.HAPPY, CharState.CUTE, CharState.WINK, CharState.LAUGHING, CharState.SURPRISED)
 
     /** One walk across the bottom of the screen to the far end, then "Hi!" (with a wave), and sometimes a random pleasant expression. */
@@ -124,6 +154,8 @@ class CharacterBehaviorEngine(private val s: CharacterSimulation) {
         else if (sim.surface != Surface.FLOOR && Capability.CAN_JUMP in sim.caps) acts.add(JumpTo(sim.x, b.bottom))
         acts.add(WalkTo(target)); acts.add(Say(SpeechKind.HELLO)); acts.add(Hold(CharState.WAVING, 1.4f))
         if (sim.rng.nextFloat() < 0.4f) acts.add(Hold(pleasant[sim.rng.nextInt(pleasant.size)], 1.8f))
+        // heroes now and then show off a power at the end of a walk
+        val pw = powers(); if (pw.isNotEmpty() && sim.rng.nextFloat() < 0.45f && sim.surface == Surface.FLOOR) acts.addAll(pw[sim.rng.nextInt(pw.size)].second)
         acts
     }))
 
@@ -163,6 +195,15 @@ class CharacterBehaviorEngine(private val s: CharacterSimulation) {
                          else s.bounds.clampX(s.x + d * s.bounds.usable.width * 0.35f)
                 Sequence("demo_jump", listOf(JumpTo(tx, s.y, hover = s.surface == Surface.FLOATING, edge = onWall)))
             } else null
+            "fly" -> if (has(Capability.CAN_FLY) && onGround) Sequence("demo_fly", flyLand()) else null
+            "land" -> if (has(Capability.CAN_FLY)) { val c = s.bounds.center; Sequence("demo_land", listOf(FlyTo(s.x, c.top + c.height * 0.12f, 1.4f), Hold(CharState.FLY, 0.5f), DiveLand(), Hold(CharState.IDLE, 0.4f))) } else if (s.persona in CharacterCatalog.marvelIds) { val c = s.bounds.center; Sequence("demo_land", listOf(JumpTo(s.x, c.top + c.height * 0.25f, hopMul = 3f), DiveLand(), Hold(CharState.IDLE, 0.4f))) } else null
+            "shoot" -> if (has(Capability.CAN_SHOOT)) Sequence("demo_shoot", listOf(Fire(shootPower()), Hold(CharState.IDLE, 0.3f))) else null
+            "throw" -> if (has(Capability.CAN_THROW)) Sequence("demo_throw", listOf(Fire(throwPower()), Hold(CharState.IDLE, 0.3f))) else null
+            "fight" -> powers().firstOrNull { it.first == "fight" }?.let { Sequence("demo_fight", it.second) }
+            "smash" -> powers().firstOrNull { it.first == "smash" }?.let { Sequence("demo_smash", it.second) }
+            "cast" -> powers().firstOrNull { it.first == "portal" }?.let { Sequence("demo_cast", it.second) }
+            "shrink" -> powers().firstOrNull { it.first == "shrink" }?.let { Sequence("demo_shrink", it.second) }
+            "flip" -> if (has(Capability.CAN_JUMP) && has(Capability.CAN_FIGHT)) { val c = s.bounds.center; Sequence("demo_flip", listOf(Flip(if (s.x < (c.left + c.right) / 2f) c.width * 0.25f else -c.width * 0.25f), Hold(CharState.IDLE, 0.3f))) } else null
             "walk" -> if (has(Capability.CAN_WALK)) patrolSequence() else null
             "hi" -> Sequence("demo_hi", listOf(Say(SpeechKind.HELLO), Hold(CharState.WAVING, 1.6f)))
             "smile" -> hold(CharState.HAPPY, 2.5f); "cute" -> hold(CharState.CUTE, 3f); "wink" -> hold(CharState.WINK, 2f)

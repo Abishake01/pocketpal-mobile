@@ -110,7 +110,7 @@ class MovementOverlayManager(
             }
             override fun onSequence(name: String) = NativeEventBridge.emit("behaviorStarted") { putString("name", name) }
         }
-        applyGestureFlags(s); applyAttachment(s, cfg.characterId)
+        applyGestureFlags(s); applyAttachment(s, cfg.characterId); s.persona = cfg.characterId
         sim = s
         val v = MovementCharacterView(context, s, renderer)
         v.alpha = cfg.opacity
@@ -131,7 +131,7 @@ class MovementOverlayManager(
 
     override fun applyConfig(cfg: OverlayConfig) {
         val s = sim ?: return
-        if (cfg.characterId != this.cfg.characterId) { renderer.release(); renderer = RendererFactory.create(context, cfg.characterId); applyAttachment(s, cfg.characterId) }
+        if (cfg.characterId != this.cfg.characterId) { renderer.release(); renderer = RendererFactory.create(context, cfg.characterId); applyAttachment(s, cfg.characterId); s.persona = cfg.characterId }
         val modeChanged = CharacterCatalog.modeFromString(cfg.displayMode) != s.settings.mode
         val sizeChanged = cfg.sizeDp != this.cfg.sizeDp
         this.cfg = cfg
@@ -309,7 +309,7 @@ class MovementOverlayManager(
         charView?.invalidate()
         repositionBubble(s)
         // Web window exists only while there is a web (plus a short grace so it can finish retracting).
-        if (s.web != null) {
+        if (s.web != null || s.effects.isNotEmpty()) { // the click-through window also carries power effects (arrows, bolts, shockwaves...)
             webGoneSince = 0L
             if (webView == null) addWeb(s)
             webView?.invalidate()

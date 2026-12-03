@@ -84,13 +84,13 @@ class Shuffle(private val dir: Int, private val dpDistance: Float) : Action("shu
  * Ballistic jump that lands exactly on (tx, ty). If the target is mid-air ([hover]) the character
  * comes to rest there (soft landing) instead of falling to the floor.
  */
-class JumpTo(private val tx: Float, private val ty: Float, private val hover: Boolean = false, private val edge: Boolean = false) : Action("jump") {
+class JumpTo(private val tx: Float, private val ty: Float, private val hover: Boolean = false, private val edge: Boolean = false, private val hopMul: Float = 1f) : Action("jump") {
     override val interruptible get() = false
     private var started = false
     override fun start(s: CharacterSimulation) {
         if (Capability.CAN_JUMP !in s.caps) return
         val g = s.physics.gravity
-        val hop = (s.bounds.usable.height * 0.06f * s.settings.jumpForce).coerceAtLeast(30f * s.settings.density)
+        val hop = (s.bounds.usable.height * 0.06f * s.settings.jumpForce * hopMul).coerceAtLeast(30f * s.settings.density)
         val rise = (s.y - ty).coerceAtLeast(0f) + hop
         val vy = -sqrt(2f * g * rise)
         val ta = sqrt(2f * rise / g)
@@ -293,4 +293,145 @@ class WalkTo(private val tx: Float, private val speedMul: Float = 1.25f) : Actio
 /** Fires a speech event (the host shows a bubble / plays a sound). Instant. */
 class Say(private val kind: SpeechKind) : Action("say:$kind") {
     override fun update(s: CharacterSimulation, dt: Float): Boolean { s.listener?.onSpeech(kind); return true }
+}
+
+// ============================================================ hero powers
+
+/** Repulsor / jet / cosmic flight to a screen point (FLY state). Eases out near the target; never leaves the usable area. */
+class FlyTo(private val tx: Float, private val ty: Float, private val speedMul: Float = 1f) : Action("flyTo") {
+    override val interruptible get() = false
+    private var skip = false
+    override fun start(s: CharacterSimulation) {
+        if (Capability.CAN_FLY !in s.caps) { skip = true; return }
+        s.hangingFromWeb = false; s.surface = Surface.AIR; s.physics.rest(s.x, s.y)
+        s.facing = if (tx >= s.x) 1 else -1
+        s.enter(CharState.FLY)
+    }
+    override fun update(s: CharacterSimulation, dt: Float): Boolean {
+        if (skip) return true
+        val gx = s.bounds.clampX(tx); val gy = s.bounds.clampY(ty)
+        val dx = gx - s.x; val dy = gy - s.y; val dist = hypot(dx, dy)
+        val ease = 0.3f + 0.7f * minOf(1f, dist / (s.bounds.size * 3f))
+        val step = 300f * s.settings.density * s.settings.movementSpeed * speedMul * ease * dt
+        if (dist <= maxOf(step, 2f)) { s.physics.rest(gx, gy); return true }
+        if (abs(dx) > s.bounds.size * 0.2f) s.facing = if (dx > 0) 1 else -1
+        s.physics.rest(s.x + dx / dist * step, s.y + dy / dist * step)
+        return false
+    }
+}
+
+/** Powered dive straight down: the landing is always a superhero landing (impact above the threshold, with a shockwave). */
+class DiveLand : Action("diveLand") {
+    override val interruptible get() = false
+    private var started = false
+    override fun start(s: CharacterSimulation) {
+        if (s.surface == Surface.FLOOR) return
+        s.hangingFromWeb = false; s.surface = Surface.AIR
+        s.physics.launch(0f, 1600f * s.settings.density); started = true
+    }
+    override fun update(s: CharacterSimulation, dt: Float): Boolean = !started || s.physics.motion == Motion.REST
+}
+
+/** Ranged power. [power]: arrow, repulsor, beam, sting (SHOOT pose) or shield, hammer (THROW pose). Spawns the matching effect aimed across the screen. */
+class Fire(private val power: String) : Action("fire:$power") {
+    private var t = 0f; private var fired = false; private var skip = false
+    override fun start(s: CharacterSimulation) {
+        val st = if (power == "shield" || power == "hammer") CharState.THROW else CharState.SHOOT
+        s.facing = if (s.x < (s.bounds.center.left + s.bounds.center.right) / 2f) 1 else -1 // aim at the far side of the screen
+        if (!s.enter(st)) skip = true
+    }
+    override fun update(s: CharacterSimulation, dt: Float): Boolean {
+        if (skip) return true
+        t += dt
+        if (!fired && t >= 0.4f) {
+            fired = true
+            val sz = s.bounds.size; val u = s.bounds.usable
+            val hx = s.x + s.facing * 0.3f * sz; val hy = s.y - 0.1f * sz
+            val tx = if (s.facing > 0) u.right - sz * 0.7f else u.left + sz * 0.7f
+            val ty = (s.y - s.rng.nextFloat() * u.height * 0.18f).coerceIn(u.top + sz, u.bottom - sz)
+            val life = when (power) { "arrow" -> 1.4f; "shield" -> 1.5f; "hammer" -> 1.6f; "beam" -> 0.9f; "sting" -> 0.45f; else -> 0.8f }
+            s.spawn(power, hx, hy, if (power == "sting") hx + s.facing * sz * 2.2f else tx, ty, life, s.facing)
+        }
+        return t >= (if (power == "arrow" || power == "shield" || power == "hammer") 1.7f else 1.2f)
+    }
+}
+
+/** Martial-arts combo: FIGHT pose with impact flashes in front of the fists. */
+class Combo(private val sec: Float = 2.2f) : Action("combo") {
+    private var t = 0f; private var next = 0.25f; private var skip = false
+    override fun start(s: CharacterSimulation) { if (!s.enter(CharState.FIGHT)) skip = true }
+    override fun update(s: CharacterSimulation, dt: Float): Boolean {
+        if (skip) return true
+        t += dt
+        if (t >= next) { next += 0.34f; val sz = s.bounds.size; s.spawn("impact", s.x + s.facing * 0.46f * sz, s.y - 0.02f * sz + (s.rng.nextFloat() - 0.5f) * 0.2f * sz, 0f, 0f, 0.35f, s.facing) }
+        return t >= sec
+    }
+}
+
+/** An acrobatic flip: a hop with a full spin in the air. */
+class Flip(private val dx: Float) : Action("flip") {
+    override val interruptible get() = false
+    private var started = false
+    override fun start(s: CharacterSimulation) {
+        if (Capability.CAN_JUMP !in s.caps || s.surface != Surface.FLOOR) return
+        val g = s.physics.gravity; val rise = s.bounds.usable.height * 0.12f
+        val ta = sqrt(2f * rise / g)
+        s.facing = if (dx >= 0) 1 else -1; s.surface = Surface.AIR
+        s.physics.launch(dx / (2f * ta), -sqrt(2f * g * rise)); s.spinSpeed = 720f * s.facing; started = true
+    }
+    override fun update(s: CharacterSimulation, dt: Float): Boolean {
+        if (!started) return true
+        if (s.physics.motion == Motion.REST) { s.spinSpeed = 0f; return true }
+        return false
+    }
+}
+
+/** Ground-pound: SMASH pose with a big shockwave at the feet. */
+class Smash : Action("smash") {
+    private var t = 0f; private var skip = false
+    override fun start(s: CharacterSimulation) {
+        if (!s.enter(CharState.SMASH)) { skip = true; return }
+        val sz = s.bounds.size
+        s.spawn("shockwave", s.x, s.y + 0.5f * sz, 0f, 0f, 0.9f, 1, "big"); s.spawn("impact", s.x + s.facing * 0.3f * sz, s.y + 0.45f * sz, 0f, 0f, 0.4f, s.facing)
+    }
+    override fun update(s: CharacterSimulation, dt: Float): Boolean { if (skip) return true; t += dt; return t >= 0.9f }
+}
+
+/** Mystic portal teleport: a circle opens, the character shrinks into it, reappears from a second one. */
+class Teleport(private val tx: Float, private val ty: Float) : Action("teleport") {
+    override val interruptible get() = false
+    private var t = 0f; private var moved = false; private var skip = false
+    override fun start(s: CharacterSimulation) {
+        if (!s.enter(CharState.CAST)) { skip = true; return }
+        s.spawn("portal", s.x, s.y, 0f, 0f, 1.1f, 1)
+    }
+    override fun update(s: CharacterSimulation, dt: Float): Boolean {
+        if (skip) return true
+        t += dt
+        when {
+            t < 0.55f -> s.scale = 1f
+            t < 0.9f -> s.scale = 1f - (t - 0.55f) / 0.35f
+            !moved -> { moved = true; s.scale = 0f; s.physics.rest(s.bounds.clampX(tx), s.bounds.clampY(ty)); s.surface = if (s.y >= s.bounds.center.bottom - 1f) Surface.FLOOR else Surface.FLOATING; s.spawn("portal", s.x, s.y, 0f, 0f, 1.0f, 1) }
+            t < 1.3f -> s.scale = ((t - 0.9f) / 0.4f).coerceIn(0f, 1f)
+            else -> { s.scale = 1f; return true }
+        }
+        return false
+    }
+    override fun cancel(s: CharacterSimulation) { s.scale = 1f }
+}
+
+/** Shrinks or grows to [target] (1 = normal) over [sec]. Ant-Man / Wasp sequences walk around in between. */
+class SetScale(private val target: Float, private val sec: Float = 0.4f) : Action("scale") {
+    private var from = 1f; private var t = 0f; private var skip = false
+    override fun start(s: CharacterSimulation) { from = s.scale; if (!s.enter(CharState.SHRINK)) skip = true else s.spawn("sparkle", s.x, s.y, 0f, 0f, sec + 0.2f, 1) }
+    override fun update(s: CharacterSimulation, dt: Float): Boolean {
+        if (skip) { s.scale = target; return true }
+        t += dt; val k = (t / sec).coerceIn(0f, 1f); s.scale = from + (target - from) * k
+        return k >= 1f
+    }
+}
+
+/** Thor: a lightning bolt from the top of the screen strikes the character (pure effect, instant). */
+class Zap : Action("zap") {
+    override fun update(s: CharacterSimulation, dt: Float): Boolean { s.spawn("lightning", s.x, s.bounds.usable.top, s.x, s.y, 0.55f, 1); return true }
 }

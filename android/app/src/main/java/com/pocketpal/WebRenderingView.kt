@@ -16,7 +16,9 @@ class WebRenderingView(context: Context, private val sim: CharacterSimulation) :
     private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
 
-    override fun onDraw(canvas: Canvas) = drawWeb(canvas, sim, webColor, density, paint)
+    private val effects = EffectsPainter()
+
+    override fun onDraw(canvas: Canvas) { drawWeb(canvas, sim, webColor, density, paint); effects.draw(canvas, sim) }
 
     // Belt and braces: never consume touches even if the window flags were altered.
     override fun onTouchEvent(event: android.view.MotionEvent?): Boolean = false

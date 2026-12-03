@@ -35,6 +35,7 @@ class CompanionPreviewView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private var renderer: CharRenderer = CharacterRenderer()
     private val webPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val effects = EffectsPainter()
     private var sim: CharacterSimulation? = null
     private var running = false
     private var last = 0L
@@ -62,6 +63,7 @@ class CompanionPreviewView(context: Context) : View(context) {
         renderer.release(); renderer = RendererFactory.create(context, characterId)
         val s = CharacterSimulation(CharacterCatalog.capabilities(characterId), b, settings(), System.nanoTime())
         CustomCharacters.get(characterId)?.let { s.handX = it.handX; s.handY = it.handY; s.feetY = it.feetY }
+        s.persona = characterId
         s.physics.rest(b.center.left + b.center.width * 0.5f, b.center.bottom)
         s.surface = com.pocketpal.character.Surface.FLOOR
         s.gesturesMove = gestures
@@ -92,6 +94,7 @@ class CompanionPreviewView(context: Context) : View(context) {
         canvas.save(); canvas.translate(s.x - size / 2f, s.y - size / 2f)
         renderer.draw(canvas, size, s, SystemClock.uptimeMillis() / 1000f)
         canvas.restore()
+        effects.draw(canvas, s) // powers: arrows, bolts, shockwaves, portals...
     }
 
     /** Tap the preview: head = dizzy star ring, body = tickle. Position is relative to the character centre as a fraction of its size. */

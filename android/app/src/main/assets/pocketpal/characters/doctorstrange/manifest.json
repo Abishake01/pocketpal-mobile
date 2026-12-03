@@ -1,0 +1,279 @@
+{
+ "displayName": "Doctor Strange",
+ "fit": 1,
+ "capabilities": [
+  "WALK",
+  "JUMP",
+  "SLEEP",
+  "SHOW_REMINDERS",
+  "CAST",
+  "FLY"
+ ],
+ "hand": {
+  "x": 0.34,
+  "y": -0.14
+ },
+ "feet": {
+  "y": 0.46
+ },
+ "animations": {
+  "idle": {
+   "frames": [
+    "idle_0.webp",
+    "idle_1.webp",
+    "idle_2.webp",
+    "idle_3.webp"
+   ],
+   "fps": 5,
+   "loop": true
+  },
+  "walk": {
+   "frames": [
+    "walk_0.webp",
+    "walk_1.webp",
+    "walk_2.webp",
+    "walk_3.webp",
+    "walk_4.webp",
+    "walk_5.webp",
+    "walk_6.webp",
+    "walk_7.webp"
+   ],
+   "fps": 14,
+   "loop": true
+  },
+  "fly": {
+   "frames": [
+    "fly_0.webp",
+    "fly_1.webp",
+    "fly_2.webp",
+    "fly_3.webp"
+   ],
+   "fps": 8,
+   "loop": true
+  },
+  "shoot": {
+   "frames": [
+    "shoot_0.webp",
+    "shoot_1.webp"
+   ],
+   "fps": 4,
+   "loop": false
+  },
+  "throw": {
+   "frames": [
+    "throw_0.webp",
+    "throw_1.webp"
+   ],
+   "fps": 4,
+   "loop": false
+  },
+  "fight": {
+   "frames": [
+    "fight_0.webp",
+    "fight_1.webp",
+    "fight_2.webp",
+    "fight_3.webp",
+    "fight_4.webp",
+    "fight_5.webp"
+   ],
+   "fps": 14,
+   "loop": true
+  },
+  "smash": {
+   "frames": [
+    "smash_0.webp",
+    "smash_1.webp",
+    "smash_2.webp",
+    "smash_3.webp"
+   ],
+   "fps": 10,
+   "loop": true
+  },
+  "cast": {
+   "frames": [
+    "cast_0.webp",
+    "cast_1.webp",
+    "cast_2.webp",
+    "cast_3.webp"
+   ],
+   "fps": 10,
+   "loop": true
+  },
+  "shrink": {
+   "frames": [
+    "shrink_0.webp",
+    "shrink_1.webp"
+   ],
+   "fps": 4,
+   "loop": true
+  },
+  "jump": {
+   "frames": [
+    "jump_0.webp",
+    "jump_1.webp"
+   ],
+   "fps": 4,
+   "loop": true
+  },
+  "fall": {
+   "frames": [
+    "fall_0.webp",
+    "fall_1.webp"
+   ],
+   "fps": 4,
+   "loop": true
+  },
+  "landing": {
+   "frames": [
+    "landing_0.webp",
+    "landing_1.webp"
+   ],
+   "fps": 3,
+   "loop": false
+  },
+  "sitting": {
+   "frames": [
+    "sitting_0.webp",
+    "sitting_1.webp"
+   ],
+   "fps": 3,
+   "loop": true
+  },
+  "sleeping": {
+   "frames": [
+    "sleeping_0.webp",
+    "sleeping_1.webp"
+   ],
+   "fps": 2,
+   "loop": true
+  },
+  "waving": {
+   "frames": [
+    "waving_0.webp",
+    "waving_1.webp",
+    "waving_2.webp",
+    "waving_3.webp"
+   ],
+   "fps": 8,
+   "loop": true
+  },
+  "happy": {
+   "frames": [
+    "happy_0.webp",
+    "happy_1.webp",
+    "happy_2.webp",
+    "happy_3.webp"
+   ],
+   "fps": 6,
+   "loop": true
+  },
+  "celebrating": {
+   "frames": [
+    "celebrating_0.webp",
+    "celebrating_1.webp",
+    "celebrating_2.webp",
+    "celebrating_3.webp"
+   ],
+   "fps": 8,
+   "loop": true
+  },
+  "drinking_water": {
+   "frames": [
+    "drinking_water_0.webp",
+    "drinking_water_1.webp"
+   ],
+   "fps": 3,
+   "loop": true
+  },
+  "stretching": {
+   "frames": [
+    "stretching_0.webp",
+    "stretching_1.webp"
+   ],
+   "fps": 3,
+   "loop": true
+  },
+  "tired": {
+   "frames": [
+    "tired_0.webp",
+    "tired_1.webp"
+   ],
+   "fps": 3,
+   "loop": true
+  },
+  "thinking": {
+   "frames": [
+    "thinking_0.webp",
+    "thinking_1.webp"
+   ],
+   "fps": 3,
+   "loop": true
+  },
+  "sad": {
+   "frames": [
+    "sad_0.webp",
+    "sad_1.webp"
+   ],
+   "fps": 3,
+   "loop": true
+  },
+  "angry": {
+   "frames": [
+    "angry_0.webp",
+    "angry_1.webp"
+   ],
+   "fps": 6,
+   "loop": true
+  },
+  "cute": {
+   "frames": [
+    "cute_0.webp",
+    "cute_1.webp"
+   ],
+   "fps": 4,
+   "loop": true
+  },
+  "surprised": {
+   "frames": [
+    "surprised_0.webp",
+    "surprised_1.webp"
+   ],
+   "fps": 4,
+   "loop": true
+  },
+  "laughing": {
+   "frames": [
+    "laughing_0.webp",
+    "laughing_1.webp"
+   ],
+   "fps": 8,
+   "loop": true
+  },
+  "wink": {
+   "frames": [
+    "wink_0.webp",
+    "wink_1.webp"
+   ],
+   "fps": 3,
+   "loop": true
+  },
+  "dizzy": {
+   "frames": [
+    "dizzy_0.webp",
+    "dizzy_1.webp",
+    "dizzy_2.webp",
+    "dizzy_3.webp"
+   ],
+   "fps": 8,
+   "loop": true
+  },
+  "scared": {
+   "frames": [
+    "scared_0.webp",
+    "scared_1.webp"
+   ],
+   "fps": 10,
+   "loop": true
+  }
+ }
+}

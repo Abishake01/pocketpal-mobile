@@ -4,7 +4,7 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {useTheme} from '../theme/ThemeProvider';
 import {Body, Button, Card, TextField} from '../components/ui';
 import {Icon, IconName} from '../components/Icon';
-import {CHARACTERS} from '../characters/catalog';
+import {CHARACTERS, CORE_CHARACTERS} from '../characters/catalog';
 import {PORTRAITS} from '../characters/portraits';
 import {usePrefs} from '../store/preferences';
 import {NativeStatus, PocketPal} from '../native/PocketPalNative';
@@ -89,7 +89,7 @@ export default function OnboardingScreen({onDone}: {onDone: () => void}) {
           <View style={{gap: spacing.md, paddingTop: spacing.md}}>
             <Text style={[type.title, {color: colors.text}]}>Choose your first companion</Text>
             <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center'}}>
-              {CHARACTERS.map(c => {
+              {CORE_CHARACTERS.map(c => {
                 const on = c.id === character.id;
                 return (
                   <Pressable key={c.id} accessibilityRole="button" accessibilityState={{selected: on}} accessibilityLabel={c.name} onPress={() => choose(c.id)}

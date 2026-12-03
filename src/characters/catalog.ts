@@ -1,6 +1,7 @@
 export type Capability =
   | 'CAN_WALK' | 'CAN_JUMP' | 'CAN_SWING' | 'CAN_HANG' | 'CAN_WALL_CRAWL'
-  | 'CAN_FLY' | 'CAN_TELEPORT' | 'CAN_SLEEP' | 'CAN_SHOW_REMINDERS';
+  | 'CAN_FLY' | 'CAN_TELEPORT' | 'CAN_SLEEP' | 'CAN_SHOW_REMINDERS'
+  | 'CAN_FIGHT' | 'CAN_SHOOT' | 'CAN_THROW' | 'CAN_SMASH' | 'CAN_CAST' | 'CAN_SHRINK';
 
 export interface CharacterInfo {
   id: string;
@@ -8,6 +9,10 @@ export interface CharacterInfo {
   emoji: string; // placeholder glyph for list rows
   capabilities: Capability[];
   blurb: string;
+  /** 'marvel' heroes are listed in their own section and have signature powers. */
+  group?: 'animal' | 'hero' | 'marvel';
+  /** Marvel only: what the hero does, shown under the picker. */
+  power?: string;
 }
 
 const basic: Capability[] = ['CAN_WALK', 'CAN_JUMP', 'CAN_SLEEP', 'CAN_SHOW_REMINDERS'];
@@ -29,7 +34,25 @@ export const CHARACTERS: CharacterInfo[] = [
     capabilities: ['CAN_WALK', 'CAN_JUMP', 'CAN_SWING', 'CAN_HANG', 'CAN_WALL_CRAWL', 'CAN_SLEEP', 'CAN_SHOW_REMINDERS'],
     blurb: 'Swings, crawls, hangs and jumps around your screen.',
   },
+  {id: 'ironman', name: 'Iron Man', emoji: '🦾', group: 'marvel', capabilities: [...basic, 'CAN_FLY', 'CAN_SHOOT'], power: 'Flies in with the suit, fires repulsors, lands in a superhero landing.', blurb: 'Flies in with the suit, fires repulsors, lands in a superhero landing.'},
+  {id: 'captainamerica', name: 'Captain America', emoji: '🛡️', group: 'marvel', capabilities: [...basic, 'CAN_THROW', 'CAN_FIGHT'], power: 'Throws the shield, fights, and always lands like a hero.', blurb: 'Throws the shield, fights, and always lands like a hero.'},
+  {id: 'thor', name: 'Thor', emoji: '⚡', group: 'marvel', capabilities: [...basic, 'CAN_FLY', 'CAN_THROW'], power: 'Throws Mjolnir, flies with it and calls lightning.', blurb: 'Throws Mjolnir, flies with it and calls lightning.'},
+  {id: 'hulk', name: 'Hulk', emoji: '💚', group: 'marvel', capabilities: [...basic, 'CAN_SMASH'], power: 'Jumps huge distances and smashes the ground with shockwaves.', blurb: 'Jumps huge distances and smashes the ground with shockwaves.'},
+  {id: 'shehulk', name: 'She-Hulk', emoji: '💪', group: 'marvel', capabilities: [...basic, 'CAN_SMASH', 'CAN_FIGHT'], power: 'Smashes, brawls and leaps with style.', blurb: 'Smashes, brawls and leaps with style.'},
+  {id: 'blackwidow', name: 'Black Widow', emoji: '🕷️', group: 'marvel', capabilities: [...basic, 'CAN_FIGHT'], power: 'Spins into fast combat combos and flips.', blurb: 'Spins into fast combat combos and flips.'},
+  {id: 'hawkeye', name: 'Hawkeye', emoji: '🏹', group: 'marvel', capabilities: [...basic, 'CAN_SHOOT'], power: 'Never misses: arrows hit the bullseye every time.', blurb: 'Never misses: arrows hit the bullseye every time.'},
+  {id: 'captainmarvel', name: 'Captain Marvel', emoji: '⭐', group: 'marvel', capabilities: [...basic, 'CAN_FLY', 'CAN_SHOOT'], power: 'Flies fast and fires photon blasts.', blurb: 'Flies fast and fires photon blasts.'},
+  {id: 'blackpanther', name: 'Black Panther', emoji: '🐾', group: 'marvel', capabilities: [...basic, 'CAN_FIGHT'], power: 'Silent, agile and powerful in a fight.', blurb: 'Silent, agile and powerful in a fight.'},
+  {id: 'doctorstrange', name: 'Doctor Strange', emoji: '🔮', group: 'marvel', capabilities: [...basic, 'CAN_CAST', 'CAN_FLY'], power: 'Opens portals, casts spells and floats.', blurb: 'Opens portals, casts spells and floats.'},
+  {id: 'antman', name: 'Ant-Man', emoji: '🐜', group: 'marvel', capabilities: [...basic, 'CAN_SHRINK', 'CAN_FIGHT'], power: 'Shrinks to tiny size and grows back.', blurb: 'Shrinks to tiny size and grows back.'},
+  {id: 'wasp', name: 'Wasp', emoji: '🐝', group: 'marvel', capabilities: [...basic, 'CAN_SHRINK', 'CAN_FLY', 'CAN_SHOOT'], power: 'Shrinks, flies on wings and fires stings.', blurb: 'Shrinks, flies on wings and fires stings.'},
+  {id: 'vision', name: 'Vision', emoji: '💎', group: 'marvel', capabilities: [...basic, 'CAN_FLY', 'CAN_SHOOT'], power: 'Floats, flies and fires a beam from the mind stone.', blurb: 'Floats, flies and fires a beam from the mind stone.'},
 ];
 
+/** Marvel heroes (personal-use art; the names and likenesses belong to their owners). */
+export const MARVEL_HEROES = CHARACTERS.filter(c => c.group === 'marvel');
+/** Animals + Spider-Man: what onboarding offers. */
+export const CORE_CHARACTERS = CHARACTERS.filter(c => c.group !== 'marvel');
+
 export const hasMovement = (c: CharacterInfo) =>
-  c.capabilities.some(x => ['CAN_JUMP', 'CAN_SWING', 'CAN_HANG', 'CAN_WALL_CRAWL', 'CAN_FLY', 'CAN_TELEPORT'].includes(x));
+  c.capabilities.some(x => ['CAN_JUMP', 'CAN_SWING', 'CAN_HANG', 'CAN_WALL_CRAWL', 'CAN_FLY', 'CAN_TELEPORT', 'CAN_FIGHT', 'CAN_SHOOT', 'CAN_THROW', 'CAN_SMASH', 'CAN_CAST', 'CAN_SHRINK'].includes(x));

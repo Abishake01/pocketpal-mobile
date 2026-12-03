@@ -93,6 +93,8 @@ class FloatingPetService : Service(), OverlayWindowManager.Listener, ScreenState
     // Reminder / focus hooks. They work with no JS runtime once the schedule lives natively (Phase 5); today JS calls them.
     fun triggerReminder(kind: String) = runCatching { overlay?.triggerReminder(ReminderKind.valueOf(kind)) }
     fun setBubbleVisible(v: Boolean) { overlay?.setBubbleVisible(v) }
+    fun showReminder(kind: String, id: String, text: String, actions: List<BubbleAction>) { runCatching { overlay?.showReminder(ReminderKind.valueOf(kind), id, text, actions) } }
+    fun dismissReminderBubble() { overlay?.hideBubble() }
     fun setFocus(on: Boolean) { overlay?.setFocus(on) }
     fun playAnimation(name: String): Boolean = overlay?.playAnimation(name) ?: false
 

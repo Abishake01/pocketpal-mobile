@@ -12,6 +12,9 @@ interface OverlayController {
     fun destroy()
     // Movement-engine extras; the legacy bubble ignores these.
     fun triggerReminder(kind: ReminderKind) {}
+    /** Reminder choreography, then a speech bubble with [actions] once the character is in position. */
+    fun showReminder(kind: ReminderKind, id: String, text: String, actions: List<BubbleAction>) {}
+    fun hideBubble() {}
     fun setBubbleVisible(visible: Boolean) {}
     fun setFocus(on: Boolean) {}
     fun playAnimation(name: String): Boolean = false

@@ -129,4 +129,18 @@ migrations.push({
   ],
 });
 
+// v3: what the reminder editor needs (custom bubble message, sound/vibration, start date) and an index for completion stats.
+migrations.push({
+  version: 3,
+  name: 'reminder_editor_columns',
+  statements: [
+    `ALTER TABLE reminders ADD COLUMN message TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE reminders ADD COLUMN sound INTEGER NOT NULL DEFAULT 1 CHECK (sound IN (0,1))`,
+    `ALTER TABLE reminders ADD COLUMN vibrate INTEGER NOT NULL DEFAULT 1 CHECK (vibrate IN (0,1))`,
+    `ALTER TABLE reminders ADD COLUMN start_date INTEGER`,
+    `ALTER TABLE reminders ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0`,
+    `CREATE INDEX idx_history_status ON reminder_history(status, triggered_at)`,
+  ],
+});
+
 export const LATEST_VERSION = migrations[migrations.length - 1].version;

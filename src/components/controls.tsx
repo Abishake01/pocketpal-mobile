@@ -61,3 +61,47 @@ const styles = StyleSheet.create({
   chips: {flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm},
   chip: {minHeight: 40, paddingHorizontal: spacing.md, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center'},
 });
+
+/** Hour + minute picker with large +/- buttons (no native date-picker dependency). Value is "HH:MM". */
+export function TimeStepper({label, value, onChange, minuteStep = 5}: {label: string; value: string; onChange: (v: string) => void; minuteStep?: number}) {
+  const {colors} = useTheme();
+  const [h, m] = value.split(':').map(Number);
+  const set = (hh: number, mm: number) => onChange(`${String(((hh % 24) + 24) % 24).padStart(2, '0')}:${String(((mm % 60) + 60) % 60).padStart(2, '0')}`);
+  const btn = (txt: string, a11y: string, fn: () => void) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={fn} style={[styles.stepBtn, {backgroundColor: colors.surfaceAlt}]}><Text style={[type.heading, {color: colors.primary}]}>{txt}</Text></Pressable>
+  );
+  return (
+    <View style={styles.row}>
+      <Text style={[type.body, {color: colors.text, flex: 1}]}>{label}</Text>
+      {btn('−', `${label} earlier by an hour`, () => set(h - 1, m))}
+      <Text style={[type.heading, {color: colors.text, minWidth: 28, textAlign: 'center'}]}>{String(h).padStart(2, '0')}</Text>
+      {btn('+', `${label} later by an hour`, () => set(h + 1, m))}
+      <Text style={[type.heading, {color: colors.textMuted}]}>:</Text>
+      {btn('−', `${label} earlier by ${minuteStep} minutes`, () => set(h, m - minuteStep))}
+      <Text style={[type.heading, {color: colors.text, minWidth: 28, textAlign: 'center'}]}>{String(m).padStart(2, '0')}</Text>
+      {btn('+', `${label} later by ${minuteStep} minutes`, () => set(h, m + minuteStep))}
+    </View>
+  );
+}
+
+/** Multi-select chips (e.g. weekdays). */
+export function MultiChips<T extends string | number>({label, options, values, onChange}: {label: string; options: {value: T; label: string}[]; values: T[]; onChange: (v: T[]) => void}) {
+  const {colors} = useTheme();
+  return (
+    <View style={{gap: spacing.sm}}>
+      <Text style={[type.body, {color: colors.text}]}>{label}</Text>
+      <View style={styles.chips}>
+        {options.map(o => {
+          const on = values.includes(o.value);
+          return (
+            <Pressable key={String(o.value)} accessibilityRole="button" accessibilityState={{selected: on}} accessibilityLabel={o.label}
+              onPress={() => onChange(on ? values.filter(v => v !== o.value) : [...values, o.value])}
+              style={[styles.chip, {backgroundColor: on ? colors.primary : colors.surfaceAlt}]}>
+              <Text style={[type.caption, {color: on ? colors.primaryText : colors.text}]}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}

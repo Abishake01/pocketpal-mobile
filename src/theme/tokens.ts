@@ -14,6 +14,8 @@ export interface Palette {
   danger: string;
   border: string;
   shadow: string;
+  hero: string;
+  heroText: string;
 }
 
 export const palettes: Record<ThemeName, Palette> = {
@@ -31,6 +33,8 @@ export const palettes: Record<ThemeName, Palette> = {
     danger: '#E5605A',
     border: '#D5E6F5',
     shadow: '#1B4F7A',
+    hero: '#DDF0FF',
+    heroText: '#0B3A5E',
   },
   dark: {
     bg: '#0E1722',
@@ -46,6 +50,8 @@ export const palettes: Record<ThemeName, Palette> = {
     danger: '#F27A74',
     border: '#27405A',
     shadow: '#000000',
+    hero: '#16324A',
+    heroText: '#EAF3FB',
   },
 };
 

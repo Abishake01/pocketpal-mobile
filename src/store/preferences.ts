@@ -47,6 +47,16 @@ export interface Prefs {
   reducedMotion: boolean;
   batterySaver: boolean;
   movement: MovementPrefs;
+  userName: string;
+  personality: 'friendly' | 'superhero';
+  quietHours: {enabled: boolean; start: string; end: string};
+  waterGoalMl: number; // user-chosen, not a medical recommendation
+  glassMl: number;
+  usage: {enabled: boolean; thresholdMin: number; breakResetMin: number; excluded: string[]};
+  /** Epoch ms when the running focus session ends (0 = none) and its database row. */
+  focusEndsAt: number;
+  focusSessionId: number;
+  focusPlannedMin: number;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -62,6 +72,15 @@ export const DEFAULT_PREFS: Prefs = {
   reducedMotion: false,
   batterySaver: false,
   movement: DEFAULT_MOVEMENT,
+  userName: '',
+  personality: 'friendly',
+  quietHours: {enabled: true, start: '22:30', end: '07:00'},
+  waterGoalMl: 2000,
+  glassMl: 250,
+  usage: {enabled: true, thresholdMin: 30, breakResetMin: 5, excluded: []},
+  focusEndsAt: 0,
+  focusSessionId: 0,
+  focusPlannedMin: 0,
 };
 
 const KEY = 'prefs.v1';
@@ -71,7 +90,10 @@ function load(): Prefs {
     const raw = mmkv.getString(KEY);
     if (!raw) return DEFAULT_PREFS;
     const saved = JSON.parse(raw);
-    return {...DEFAULT_PREFS, ...saved, movement: {...DEFAULT_MOVEMENT, ...(saved.movement ?? {})}};
+    return {
+      ...DEFAULT_PREFS, ...saved, movement: {...DEFAULT_MOVEMENT, ...(saved.movement ?? {})},
+      quietHours: {...DEFAULT_PREFS.quietHours, ...(saved.quietHours ?? {})}, usage: {...DEFAULT_PREFS.usage, ...(saved.usage ?? {})},
+    };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -80,7 +102,7 @@ function load(): Prefs {
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 interface PrefsState extends Prefs {
-  set: (patch: Partial<Omit<Prefs, 'movement'>> & {movement?: Partial<MovementPrefs>}) => void;
+  set: (patch: Partial<Omit<Prefs, 'movement' | 'quietHours' | 'usage'>> & {movement?: Partial<MovementPrefs>; quietHours?: Partial<Prefs['quietHours']>; usage?: Partial<Prefs['usage']>}) => void;
   reset: () => void;
 }
 
@@ -98,6 +120,14 @@ export const usePrefs = create<PrefsState>((set, get) => ({
       m.hangingDepth = clamp(m.hangingDepth, 0.1, 0.6);
       next.movement = m;
     }
+    if (next.quietHours) next.quietHours = {...get().quietHours, ...next.quietHours};
+    if (next.usage) {
+      const u = {...get().usage, ...next.usage};
+      u.thresholdMin = clamp(Math.round(u.thresholdMin), 5, 240); u.breakResetMin = clamp(Math.round(u.breakResetMin), 1, 60);
+      next.usage = u;
+    }
+    if (next.waterGoalMl !== undefined) next.waterGoalMl = clamp(Math.round(next.waterGoalMl), 500, 6000);
+    if (next.glassMl !== undefined) next.glassMl = clamp(Math.round(next.glassMl), 50, 1500);
     set(next);
     const {set: _s, reset: _r, ...data} = get();
     mmkv.set(KEY, JSON.stringify(data));

@@ -22,6 +22,16 @@ class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
+    // Speech-bubble buttons (Done / Snooze / Dismiss) go to the reminder engine, which works without the JS runtime.
+    OverlayHooks.onBubbleAction = { id, action ->
+      Thread {
+        if (id == "quick") {
+          val st = NativeStore(applicationContext)
+          if (action == "quick:water") st.pushEvent("water", "", st.settings().glassMl) // logged in the app the next time it opens
+          if (action == "quick:break") st.pushEvent("break", "quick")
+        } else ReminderEngine.handleAction(applicationContext, id, action)
+      }.start()
+    }
     loadReactNative(this)
   }
 }

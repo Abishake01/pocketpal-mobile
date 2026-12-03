@@ -12,6 +12,9 @@ interface NativeProps {
   webLength?: number;
   hangingDepth?: number;
   reducedMotion?: boolean;
+  mode?: string;
+  frequency?: string;
+  gestures?: boolean;
 }
 
 const Native = Platform.OS === 'android' ? requireNativeComponent<NativeProps>('PocketPalCompanionPreview') : null;
@@ -26,11 +29,15 @@ interface Props {
   movement: MovementPrefs;
   sizeDp: number;
   reducedMotion: boolean;
+  /** patrol (walks the bottom saying hi), floating, free_roaming, ... */
+  mode?: string;
+  frequency?: string;
+  gestures?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
 /** Live preview driven by the same native simulation + renderer as the floating overlay. */
-export const CompanionPreview = forwardRef<PreviewHandle, Props>(({characterId, movement, sizeDp, reducedMotion, style}, ref) => {
+export const CompanionPreview = forwardRef<PreviewHandle, Props>(({characterId, movement, sizeDp, reducedMotion, mode, frequency, gestures, style}, ref) => {
   const inner = useRef<any>(null);
   const dispatch = (cmd: string, args: any[] = []) => {
     const tag = findNodeHandle(inner.current);
@@ -57,6 +64,9 @@ export const CompanionPreview = forwardRef<PreviewHandle, Props>(({characterId, 
       webLength={movement.webLength}
       hangingDepth={movement.hangingDepth}
       reducedMotion={reducedMotion}
+      mode={mode}
+      frequency={frequency}
+      gestures={gestures}
     />
   );
 });

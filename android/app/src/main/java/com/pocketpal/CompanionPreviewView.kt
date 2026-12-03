@@ -27,6 +27,10 @@ class CompanionPreviewView(context: Context) : View(context) {
     var hangingDepth = 0.25f; set(v) { field = v; push() }
     var reducedMotion = false; set(v) { field = v; push() }
     var sizeDp = 64; set(v) { if (field != v) { field = v; rebuild() } }
+    /** Display mode string (patrol, free_roaming, floating, ...) and autonomy frequency (calm/normal/active/manual). */
+    var mode = "floating"; set(v) { field = v; sim?.setMode(com.pocketpal.character.CharacterCatalog.modeFromString(v)); start() }
+    var frequency = "manual"; set(v) { field = v; push() }
+    var gestures = true; set(v) { field = v; sim?.gesturesMove = v }
 
     private val density = resources.displayMetrics.density
     private var renderer: CharRenderer = CharacterRenderer()
@@ -60,16 +64,18 @@ class CompanionPreviewView(context: Context) : View(context) {
         CustomCharacters.get(characterId)?.let { s.handX = it.handX; s.handY = it.handY; s.feetY = it.feetY }
         s.physics.rest(b.center.left + b.center.width * 0.5f, b.center.bottom)
         s.surface = com.pocketpal.character.Surface.FLOOR
-        sim = s; invalidate()
+        s.gesturesMove = gestures
+        sim = s; s.setMode(com.pocketpal.character.CharacterCatalog.modeFromString(mode)); invalidate(); start()
     }
 
-    private fun settings() = MovementSettings(frequency = Frequency.MANUAL, density = density, movementSpeed = movementSpeed,
+    private fun settings() = MovementSettings(frequency = com.pocketpal.character.CharacterCatalog.frequencyFromString(frequency), density = density, movementSpeed = movementSpeed,
         swingSpeed = swingSpeed, webLength = webLength, hangingDepth = hangingDepth, reducedMotion = reducedMotion)
 
     private fun push() {
         val s = sim ?: return
         s.settings.movementSpeed = movementSpeed; s.settings.swingSpeed = swingSpeed
         s.settings.webLength = webLength; s.settings.hangingDepth = hangingDepth; s.settings.reducedMotion = reducedMotion
+        s.settings.frequency = com.pocketpal.character.CharacterCatalog.frequencyFromString(frequency)
         s.applySettings()
     }
 
@@ -87,4 +93,18 @@ class CompanionPreviewView(context: Context) : View(context) {
         renderer.draw(canvas, size, s, SystemClock.uptimeMillis() / 1000f)
         canvas.restore()
     }
+
+    /** Tap the preview: head = dizzy star ring, body = tickle. Position is relative to the character centre as a fraction of its size. */
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        val s = sim ?: return false
+        if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            val dx = e.x - s.x; val dy = e.y - s.y
+            return Math.hypot(dx.toDouble(), dy.toDouble()) < s.bounds.size * 0.65
+        }
+        if (e.actionMasked == android.view.MotionEvent.ACTION_UP) {
+            s.onTapAt((e.x - s.x) / s.bounds.size, (e.y - s.y) / s.bounds.size); start(); performClick(); return true
+        }
+        return true
+    }
+    override fun performClick(): Boolean { super.performClick(); return true }
 }

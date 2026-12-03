@@ -26,6 +26,10 @@ class PocketPalModule(private val ctx: ReactApplicationContext) : ReactContextBa
         ctx.startActivity(permissions.overlaySettingsIntent()); p.resolve(null)
     }
 
+    @ReactMethod fun openAppSettings(p: Promise) = guard(p) {
+        ctx.startActivity(permissions.appSettingsIntent()); p.resolve(null)
+    }
+
     @ReactMethod fun hasUsageAccess(p: Promise) = p.resolve(permissions.hasUsageAccess())
 
     @ReactMethod fun openUsageAccessSettings(p: Promise) = guard(p) {
@@ -91,6 +95,28 @@ class PocketPalModule(private val ctx: ReactApplicationContext) : ReactContextBa
         val pr = Arguments.createArray(); problems.forEach { pr.pushString(it) }; out.putArray("problems", pr)
         p.resolve(out)
     }
+
+    // ---- wellbeing: reminders, usage, events ----
+    /** JS pushes the full snapshot (reminders + settings). Native re-arms its alarm and the usage monitor and returns the next fire times. */
+    @ReactMethod fun syncReminders(json: String, p: Promise) = guard(p) {
+        NativeStore(ctx).saveSnapshot(json); ReminderEngine.rescheduleAll(ctx)
+        p.resolve(nextTriggersJson())
+    }
+
+    private fun nextTriggersJson(): String {
+        val arr = org.json.JSONArray(); NativeStore(ctx).nextAt().forEach { (id, at) -> arr.put(org.json.JSONObject().put("id", id).put("at", at)) }; return arr.toString()
+    }
+
+    @ReactMethod fun getNextTriggers(p: Promise) = guard(p) { p.resolve(nextTriggersJson()) }
+
+    /** Events queued natively while JS was not running (reminder done/snoozed/skipped, water, breaks). Returns a JSON array and clears it. */
+    @ReactMethod fun drainEvents(p: Promise) = guard(p) { p.resolve(NativeStore(ctx).drainEvents()) }
+
+    /** Real usage numbers (JSON): per-day screen time, longest run, breaks, top apps, current continuous use. */
+    @ReactMethod fun getUsageReport(days: Int, p: Promise) = guard(p) { p.resolve(UsageMonitor.reportJson(ctx, days.coerceIn(1, 14))) }
+
+    /** "Send test": fires the reminder immediately (notification + character + bubble). */
+    @ReactMethod fun fireReminderNow(id: String, p: Promise) = guard(p) { p.resolve(ReminderEngine.fireNow(ctx, id)) }
 
     // Required by NativeEventEmitter.
     @ReactMethod fun addListener(eventName: String) {}

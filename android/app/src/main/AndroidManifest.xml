@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Reminders and the persistent "Stop" notification (runtime permission on Android 13+). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Restore reminder schedules after a reboot. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Usage Access is a special app-op granted in Settings; it has no manifest-level prompt. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
@@ -32,6 +35,18 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
       </activity>
+      <receiver android:name=".ReminderReceiver" android:exported="false" />
+      <receiver android:name=".ReminderActionReceiver" android:exported="false" />
+      <receiver android:name=".UsageCheckReceiver" android:exported="false" />
+      <receiver android:name=".BootReceiver" android:exported="true">
+        <intent-filter>
+          <action android:name="android.intent.action.BOOT_COMPLETED" />
+          <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+          <action android:name="android.intent.action.TIME_SET" />
+          <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+          <action android:name="android.intent.action.DATE_CHANGED" />
+        </intent-filter>
+      </receiver>
       <service
         android:name=".FloatingPetService"
         android:exported="false"

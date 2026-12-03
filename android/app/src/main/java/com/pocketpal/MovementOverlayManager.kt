@@ -70,6 +70,9 @@ class MovementOverlayManager(
     private var sim: CharacterSimulation? = null
     private var charView: MovementCharacterView? = null
     private var charParams: WindowManager.LayoutParams? = null
+    private var bubble: SpeechBubble? = null
+    private var pendingBubble: Triple<String, String, List<BubbleAction>>? = null // (reminder id, text, actions) shown when the pose is reached
+    private var activeReminderId = ""
     private var webView: WebRenderingView? = null
     private var webParams: WindowManager.LayoutParams? = null
     private var visible = true
@@ -93,13 +96,18 @@ class MovementOverlayManager(
         val s = CharacterSimulation(CharacterCatalog.capabilities(cfg.characterId), b, settingsFrom(cfg), System.nanoTime())
         // Restore the last saved position (fraction of the free area).
         s.physics.rest(b.center.left + prefs.posX * b.center.width, b.center.top + prefs.posY * b.center.height)
+        bubble = SpeechBubble(context, wm) { actionId -> handleBubbleAction(actionId) }
         s.listener = object : SimListener {
             override fun onSpeech(kind: SpeechKind) {
                 if (kind == SpeechKind.TAP) listener.onTap()
-                else NativeEventBridge.emit("characterSaid") { putString("kind", kind.name) } // HELLO: the host app shows its own bubble
+                else NativeEventBridge.emit("characterSaid") { putString("kind", kind.name) }
+                // Short friendly bubble (not while a reminder bubble with buttons is showing).
+                if (bubble?.hasActions != true) bubble?.show(if (kind == SpeechKind.HELLO) Greetings.hello(cfg.characterId) else Greetings.tap(cfg.characterId), emptyList(), 1800L)
             }
-            override fun onReminderPose(kind: ReminderKind) =
+            override fun onReminderPose(kind: ReminderKind) {
                 NativeEventBridge.emit("reminderPoseReached") { putString("kind", kind.name) }
+                pendingBubble?.let { (id, text, actions) -> presentBubble(id, text, actions) }
+            }
             override fun onSequence(name: String) = NativeEventBridge.emit("behaviorStarted") { putString("name", name) }
         }
         applyGestureFlags(s); applyAttachment(s, cfg.characterId)
@@ -143,6 +151,8 @@ class MovementOverlayManager(
     }
 
     override fun setVisible(show: Boolean) {
+        // while the user has hidden the companion for a while, screen-on / unlock events must not bring it back early
+        if (show && SystemClock.uptimeMillis() < hiddenUntil) return
         visible = show
         charView?.visibility = if (show) View.VISIBLE else View.GONE
         if (!show) { stopLoops(); removeWeb() } else reschedule()
@@ -156,11 +166,62 @@ class MovementOverlayManager(
         sim?.triggerReminder(kind); reschedule()
     }
     override fun setBubbleVisible(visible: Boolean) { sim?.bubbleVisible = visible }
+
+    private fun presentBubble(id: String, text: String, actions: List<BubbleAction>) {
+        activeReminderId = id; pendingBubble = null
+        bubble?.show(text, actions); sim?.bubbleVisible = true
+        sim?.let { repositionBubble(it) }
+    }
+
+    override fun showReminder(kind: ReminderKind, id: String, text: String, actions: List<BubbleAction>) {
+        handler.post {
+            if (!isShowing) return@post
+            if (!cfg.reminderAnimations) { presentBubble(id, text, actions); return@post }
+            pendingBubble = Triple(id, text, actions); activeReminderId = id
+            sim?.triggerReminder(kind); reschedule()
+        }
+    }
+
+    private var hiddenUntil = 0L
+
+    private fun handleBubbleAction(id: String) {
+        if (activeReminderId == QUICK) {
+            when (id) {
+                "quick:stop" -> listener.onStopRequested()
+                "quick:hide" -> hideForMinutes(30)
+                "quick:open" -> context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { context.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                else -> OverlayHooks.onBubbleAction?.invoke(QUICK, id) // water, break: the host app records them
+            }
+            hideBubble(); return
+        }
+        OverlayHooks.onBubbleAction?.invoke(activeReminderId, id) ?: hideBubble()
+    }
+
+    /** Long press: compact quick-action menu in a speech bubble. */
+    private fun showQuickMenu() {
+        if (bubble?.hasActions == true) return
+        activeReminderId = QUICK
+        bubble?.show("What would you like to do?", listOf(
+            BubbleAction("quick:water", "Drink water"), BubbleAction("quick:break", "Take a break"), BubbleAction("quick:hide", "Hide 30 min"),
+            BubbleAction("quick:open", "Open PocketPal"), BubbleAction("quick:stop", "Stop companion")), 9000L)
+        sim?.bubbleVisible = true; sim?.let { repositionBubble(it) }
+    }
+
+    private fun hideForMinutes(min: Int) {
+        hiddenUntil = SystemClock.uptimeMillis() + min * 60_000L
+        setVisible(false)
+        handler.postDelayed({ if (isShowing && SystemClock.uptimeMillis() >= hiddenUntil) setVisible(ScreenStateReceiver.isInteractive(context) && !ScreenStateReceiver.isLocked(context)) }, min * 60_000L + 500L)
+    }
+
+    override fun hideBubble() { handler.post { bubble?.hide(); pendingBubble = null; sim?.bubbleVisible = false } }
+
+    private fun repositionBubble(s: CharacterSimulation) { if (bubble?.isVisible == true) bubble?.reposition(s.x, s.y, s.bounds.size, s.bounds.usable) }
     override fun setFocus(on: Boolean) { sim?.setFocus(on) }
     override fun playAnimation(name: String): Boolean { val ok = sim?.playDemo(name) ?: false; if (ok) reschedule(); return ok }
 
     override fun destroy() {
         savePosition()
+        bubble?.hide(); bubble = null
         stopLoops(); removeWeb()
         charView?.let { try { wm.removeViewImmediate(it) } catch (_: IllegalArgumentException) {} }
         renderer.release()
@@ -246,6 +307,7 @@ class MovementOverlayManager(
     private fun render(s: CharacterSimulation) {
         syncWindow(false)
         charView?.invalidate()
+        repositionBubble(s)
         // Web window exists only while there is a web (plus a short grace so it can finish retracting).
         if (s.web != null) {
             webGoneSince = 0L
@@ -319,6 +381,7 @@ class MovementOverlayManager(
                 v.showStop = true
                 v.postDelayed({ v.showStop = false }, 4000)
                 listener.onLongPress()
+                showQuickMenu()
             }
         })
 
@@ -348,4 +411,6 @@ class MovementOverlayManager(
             true
         }
     }
+
+    private companion object { const val QUICK = "quick" }
 }

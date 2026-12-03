@@ -16,6 +16,9 @@ class CompanionPreviewManager : SimpleViewManager<CompanionPreviewView>() {
     @ReactProp(name = "swingSpeed", defaultFloat = 1f) fun setSwingSpeed(v: CompanionPreviewView, s: Float) { v.swingSpeed = s }
     @ReactProp(name = "webLength", defaultFloat = 0.55f) fun setWebLength(v: CompanionPreviewView, s: Float) { v.webLength = s }
     @ReactProp(name = "hangingDepth", defaultFloat = 0.25f) fun setHangingDepth(v: CompanionPreviewView, s: Float) { v.hangingDepth = s }
+    @ReactProp(name = "mode") fun setMode(v: CompanionPreviewView, m: String?) { v.mode = m ?: "floating" }
+    @ReactProp(name = "frequency") fun setFrequency(v: CompanionPreviewView, f: String?) { v.frequency = f ?: "manual" }
+    @ReactProp(name = "gestures", defaultBoolean = true) fun setGestures(v: CompanionPreviewView, b: Boolean) { v.gestures = b }
     @ReactProp(name = "reducedMotion") fun setReducedMotion(v: CompanionPreviewView, b: Boolean) { v.reducedMotion = b }
 
     override fun getCommandsMap(): Map<String, Int> = mapOf("play" to 1, "tap" to 2)

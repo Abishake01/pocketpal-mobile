@@ -17,3 +17,17 @@ export async function requestNotificationsOnce(sdkInt: number): Promise<'granted
   const res = await PermissionsAndroid.request(perm);
   return res === PermissionsAndroid.RESULTS.GRANTED ? 'granted' : 'denied';
 }
+
+/**
+ * Asks for notifications from a button press. Android only shows the system prompt a couple of times; once the user has said "don't ask
+ * again" we send them to App settings instead of silently doing nothing.
+ */
+export async function requestNotifications(sdkInt: number): Promise<'granted' | 'denied' | 'settings'> {
+  if (Platform.OS !== 'android' || sdkInt < 33) return 'granted';
+  const perm = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
+  if (await PermissionsAndroid.check(perm)) return 'granted';
+  const res = await PermissionsAndroid.request(perm);
+  if (res === PermissionsAndroid.RESULTS.GRANTED) return 'granted';
+  if (res === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) return 'settings';
+  return 'denied';
+}

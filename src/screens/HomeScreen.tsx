@@ -1,115 +1,130 @@
-import React, {useCallback, useEffect, useState} from 'react';
-import {AppState, Alert, ScrollView, StyleSheet, Switch, Text, View} from 'react-native';
+import React, {useEffect, useRef, useState} from 'react';
+import {Switch, Text, View} from 'react-native';
+import {useNavigation} from '@react-navigation/native';
 import {useTheme} from '../theme/ThemeProvider';
-import {Body, Button, Card, Title} from '../components/ui';
+import {Body, Button, Card, ErrorState, LoadingState, PermissionCard, Screen, SectionTitle, StatTile} from '../components/ui';
+import {CompanionPreview, PreviewHandle} from '../components/CompanionPreview';
+import {FocusCard} from '../components/FocusCard';
+import {ProgressRing} from '../components/charts';
+import {Icon} from '../components/Icon';
 import {usePrefs} from '../store/preferences';
-import {NativeStatus, PocketPal, subscribeNative} from '../native/PocketPalNative';
-import {spacing, type} from '../theme/tokens';
-import {requestNotificationsOnce} from '../native/permissions';
-import {buildOverlayConfig} from '../native/overlayConfig';
+import {PocketPal, UsageReport} from '../native/PocketPalNative';
+import {requestNotifications} from '../native/permissions';
+import {setOverlay} from '../services/overlay';
+import {useWellbeing} from '../services/wellbeing';
+import {getDb} from '../db/nitroAdapter';
+import * as repo from '../db/repo';
+import {CHARACTERS} from '../characters/catalog';
+import {dateKey, fmtDuration, fmtWhen, startOfDay} from '../domain/time';
+import {useLoader, usePermissions} from '../hooks';
+import {radius, spacing, type} from '../theme/tokens';
+
+const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 
 export default function HomeScreen() {
   const {colors} = useTheme();
+  const nav = useNavigation<any>();
   const prefs = usePrefs();
-  const [status, setStatus] = useState<NativeStatus | null>(null);
+  const {status, refresh} = usePermissions();
+  const bump = useWellbeing(s => s.bump);
+  const nextTriggers = useWellbeing(s => s.nextTriggers);
+  const preview = useRef<PreviewHandle>(null);
   const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
 
-  const refresh = useCallback(async () => {
-    if (!PocketPal.isAvailable) return;
-    try {
-      const s = await PocketPal.getStatus();
-      setStatus(s);
-      // Native is the source of truth for whether the overlay is actually running.
-      if (s.overlayRunning !== usePrefs.getState().overlayEnabled) {
-        usePrefs.getState().set({overlayEnabled: s.overlayRunning});
-      }
-    } catch (e) {
-      console.warn('status failed', e);
-    }
-  }, []);
+  const {data, error, loading, reload} = useLoader(async () => {
+    const db = await getDb(); const day0 = startOfDay();
+    const [water, reminders, stats, focus] = await Promise.all([repo.waterToday(db), repo.listReminders(db), repo.reminderStats(db, day0), repo.focusStats(db, day0)]);
+    let usage: UsageReport | null = null;
+    if (PocketPal.isAvailable) { try { usage = await PocketPal.getUsageReport(2); } catch { /* usage access missing */ } }
+    return {water, reminders, stats, focus, usage};
+  });
+  useEffect(() => { const t = setInterval(reload, 30000); return () => clearInterval(t); }, [reload]); // keeps "continuous use" live while this tab is open
 
-  useEffect(() => {
-    refresh();
-    // Returning from the system Settings screen is the only way to learn a permission changed.
-    const appSub = AppState.addEventListener('change', st => st === 'active' && refresh());
-    const offs = [
-      subscribeNative('overlayStarted', refresh),
-      subscribeNative('overlayStopped', refresh),
-    ];
-    return () => {
-      appSub.remove();
-      offs.forEach(o => o());
-    };
-  }, [refresh]);
+  const character = CHARACTERS.find(c => c.id === prefs.activeCharacterId) ?? CHARACTERS[0];
+  const running = !!status?.overlayRunning;
+  const swings = character.capabilities.includes('CAN_SWING');
 
-  const toggle = async (on: boolean) => {
-    if (!PocketPal.isAvailable) return;
-    setBusy(true);
-    try {
-      if (on) {
-        if (!(await PocketPal.hasOverlayPermission())) {
-          Alert.alert(
-            'Allow display over other apps',
-            'PocketPal needs this permission to show your companion on top of other apps. It is only used to draw the companion; PocketPal never reads your screen.',
-            [
-              {text: 'Not now', style: 'cancel'},
-              {text: 'Open settings', onPress: () => PocketPal.requestOverlayPermission()},
-            ],
-          );
-          return;
-        }
-        // Optional: the companion works without notifications; ask once, never repeatedly.
-        await requestNotificationsOnce((await PocketPal.getStatus()).sdkInt);
-        await PocketPal.startOverlay(buildOverlayConfig(usePrefs.getState()));
-      } else {
-        await PocketPal.stopOverlay();
-      }
-    } catch (e: any) {
-      Alert.alert('Companion error', String(e?.message ?? e));
-    } finally {
-      setBusy(false);
-      refresh();
-    }
+  const toggle = async (on: boolean) => { setBusy(true); await setOverlay(on); setBusy(false); refresh(); };
+  const drink = async () => {
+    const db = await getDb(); await repo.addWater(db, prefs.glassMl); preview.current?.play('drink'); setNote(`+${prefs.glassMl} ml logged. Nice!`); bump();
   };
 
-  const running = !!status?.overlayRunning;
+  if (loading) return <Screen title={`${greeting()}${prefs.userName ? `, ${prefs.userName}` : ''}`}><LoadingState /></Screen>;
+  if (error || !data) return <Screen title="Home"><ErrorState message={error ?? 'Could not load your data.'} onRetry={reload} /></Screen>;
+
+  const today = data.usage?.days.find(d => d.date === dateKey(Date.now()));
+  const nextEntry = Object.entries(nextTriggers).map(([id, at]) => ({r: data.reminders.find(x => x.id === id && x.enabled), at})).filter(x => x.r && x.at > Date.now()).sort((a, b) => a.at - b.at)[0];
+  const habitsDone = data.stats.completed, habitsShown = data.stats.triggered;
+  const lines: string[] = [];
+  if (data.usage?.hasAccess) lines.push(`${fmtDuration(today?.screenMs ?? 0)} on your phone so far`);
+  lines.push(`${data.water} of ${prefs.waterGoalMl} ml of water`);
+  if (habitsShown > 0) lines.push(`${habitsDone} of ${habitsShown} reminders completed`);
+  if (data.focus.completed > 0) lines.push(`${data.focus.completed} focus session${data.focus.completed > 1 ? 's' : ''} (${data.focus.minutes} min)`);
 
   return (
-    <ScrollView style={{backgroundColor: colors.bg}} contentContainerStyle={styles.pad}>
-      <Title>Hi there 👋</Title>
-      <Card style={{alignItems: 'center'}}>
-        <Text style={{fontSize: 72}} accessibilityLabel="Your companion">🐱</Text>
-        <Text style={[type.heading, {color: colors.text}]}>{prefs.companionName}</Text>
-        <Body muted>{running ? 'Floating on your screen' : 'Resting inside PocketPal'}</Body>
-        <View style={styles.row}>
-          <Body>Floating companion</Body>
-          <Switch
-            accessibilityLabel="Floating companion on or off"
-            value={running}
-            disabled={busy || !PocketPal.isAvailable}
-            onValueChange={toggle}
-          />
+    <Screen title={`${greeting()}${prefs.userName ? `, ${prefs.userName}` : ''}`} subtitle={`${prefs.companionName} is ${running ? 'on your screen' : 'resting in the app'}`} onRefresh={reload}>
+      <Card style={{backgroundColor: colors.hero, padding: 0, overflow: 'hidden'}}>
+        <CompanionPreview ref={preview} style={{height: 250}} characterId={character.id} movement={prefs.movement} sizeDp={Math.min(prefs.characterSize, 84)} reducedMotion={prefs.reducedMotion}
+          mode={swings ? 'free_roaming' : 'patrol'} frequency={swings ? 'normal' : 'manual'} gestures={prefs.movement.gestureMovement} />
+        <View style={{padding: spacing.md, gap: spacing.sm}}>
+          <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
+            <View style={{flex: 1}}>
+              <Text style={[type.heading, {color: colors.heroText}]}>{prefs.companionName} · {character.name}</Text>
+              <Text style={[type.caption, {color: colors.heroText, opacity: 0.8}]}>Tap the head for stars, the body for a tickle</Text>
+            </View>
+            <View style={{alignItems: 'center'}}>
+              <Switch accessibilityLabel="Floating companion on or off" value={running} disabled={busy || !PocketPal.isAvailable} onValueChange={toggle} />
+              <Text style={[type.caption, {color: colors.heroText}]}>{running ? 'ON' : 'OFF'}</Text>
+            </View>
+          </View>
         </View>
       </Card>
 
-      {!PocketPal.isAvailable && (
-        <Card>
-          <Body muted>The floating companion is only available on Android devices.</Body>
-        </Card>
+      {status && !status.overlayPermission && (
+        <PermissionCard icon="shield" title="Show me over other apps" why="Allow “Display over other apps” so your companion can walk across your screen while you use other apps. It only draws the companion; PocketPal never reads your screen."
+          without="Without it, your companion lives inside PocketPal only." action="Allow" onAction={() => setOverlay(true).then(refresh)} secondary="App settings" onSecondary={() => PocketPal.openAppSettings()} />
+      )}
+      {status && !status.notificationsPermission && (
+        <PermissionCard icon="bell" title="Turn on reminder notifications" why="Notifications let reminders reach you even when the companion is hidden, with Done and Snooze buttons." without="Without them you will only see reminders through the floating companion."
+          action="Allow" onAction={async () => { const r = await requestNotifications(status.sdkInt); if (r === 'settings') PocketPal.openAppSettings(); refresh(); }} />
       )}
 
-      {PocketPal.isAvailable && status && !status.overlayPermission && (
-        <Card>
-          <Text style={[type.heading, {color: colors.text}]}>Overlay permission needed</Text>
-          <Body muted>Without “Display over other apps”, your companion can only live inside PocketPal.</Body>
-          <Button label="Grant permission" onPress={() => PocketPal.requestOverlayPermission()} />
+      <View style={{flexDirection: 'row', gap: spacing.sm}}>
+        <Button label={`Drink ${prefs.glassMl} ml`} onPress={drink} />
+        <Button label="Take a break" variant="ghost" onPress={() => { preview.current?.play('stretch'); setNote('Look away from the screen for a minute. 💙'); }} />
+        <Button label="+ Reminder" variant="ghost" onPress={() => nav.navigate('Reminders', {new: Date.now()})} />
+      </View>
+      {note ? <Body muted>{note}</Body> : null}
+
+      <SectionTitle>Today</SectionTitle>
+      <View style={{flexDirection: 'row', gap: spacing.sm}}>
+        <Card style={{flex: 1, alignItems: 'center'}}>
+          <ProgressRing value={data.water / prefs.waterGoalMl} label={`${Math.round(Math.min(1, data.water / prefs.waterGoalMl) * 100)}%`} sub={`${data.water} ml`} color={colors.primary} />
+          <Text style={[type.caption, {color: colors.textMuted}]}>Goal {prefs.waterGoalMl} ml</Text>
         </Card>
-      )}
-    </ScrollView>
+        <View style={{flex: 1, gap: spacing.sm}}>
+          {data.usage?.hasAccess ? (
+            <>
+              <StatTile icon="phone" label="Screen time" value={fmtDuration(today?.screenMs ?? 0)} />
+              <StatTile icon="clock" label="In a row now" value={fmtDuration(data.usage.continuousMs)} tint={data.usage.continuousMs > prefs.usage.thresholdMin * 60000 ? colors.warning : colors.primary} />
+            </>
+          ) : (
+            <StatTile icon="phone" label="Screen time" value="Needs access" hint="Tap to allow usage access" onPress={() => nav.navigate('Insights')} />
+          )}
+        </View>
+      </View>
+      <View style={{flexDirection: 'row', gap: spacing.sm}}>
+        <StatTile icon="bell" label="Next reminder" value={nextEntry ? fmtWhen(nextEntry.at) : '—'} hint={nextEntry?.r?.title ?? 'No reminders scheduled'} onPress={() => nav.navigate('Reminders')} />
+        <StatTile icon="check" label="Habits done" value={habitsShown ? `${habitsDone}/${habitsShown}` : '—'} hint={habitsShown ? 'reminders completed today' : 'Nothing shown yet today'} tint={colors.success} />
+      </View>
+
+      <Card>
+        <Text style={[type.heading, {color: colors.text}]}>Daily summary</Text>
+        {lines.map(l => <View key={l} style={{flexDirection: 'row', gap: 8, alignItems: 'center'}}><Icon name="check" size={16} color={colors.success} /><Body>{l}</Body></View>)}
+      </Card>
+
+      <FocusCard />
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  pad: {padding: spacing.md, gap: spacing.md},
-  row: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch', marginTop: spacing.sm},
-});

@@ -32,8 +32,8 @@ export async function setOverlay(on: boolean): Promise<boolean> {
   }
 }
 
-/** Pushes the current preferences to the running companion (no-op if it is not running). */
+/** Pushes the current preferences to the running companion (native only stores them if it is not running). */
 export async function applyOverlayConfig(): Promise<void> {
-  if (!PocketPal.isAvailable || !usePrefs.getState().overlayEnabled) return;
-  try { await PocketPal.updateOverlay(buildOverlayConfig(usePrefs.getState())); } catch { /* service may have been stopped */ }
+  if (!PocketPal.isAvailable) return;
+  try { await PocketPal.updateOverlay(buildOverlayConfig(usePrefs.getState())); } catch (e) { console.warn('Could not update the companion', e); }
 }

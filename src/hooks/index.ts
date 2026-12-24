@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {AppState} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
-import {NativeStatus, PocketPal} from '../native/PocketPalNative';
+import {NativeStatus, PocketPal, subscribeNative} from '../native/PocketPalNative';
 import {useWellbeing} from '../services/wellbeing';
 
 /**
@@ -31,7 +31,7 @@ export function useLoader<T>(load: () => Promise<T>, deps: unknown[] = []) {
   return {data, error, loading, reload};
 }
 
-/** Live permission state; re-checked whenever the user returns from system settings. */
+/** Live permission + overlay state; re-checked on return from system settings and whenever the companion starts or stops. */
 export function usePermissions() {
   const [status, setStatus] = useState<NativeStatus | null>(null);
   const refresh = useCallback(async () => {
@@ -41,7 +41,8 @@ export function usePermissions() {
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
   useEffect(() => {
     const sub = AppState.addEventListener('change', s => s === 'active' && refresh());
-    return () => sub.remove();
+    const offs = [subscribeNative('overlayStarted', refresh), subscribeNative('overlayStopped', refresh)];
+    return () => { sub.remove(); offs.forEach(off => off()); };
   }, [refresh]);
   return {status, refresh};
 }

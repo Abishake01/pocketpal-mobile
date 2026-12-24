@@ -9,6 +9,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableMap
+import com.facebook.react.bridge.UiThreadUtil
 
 class PocketPalModule(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx) {
 
@@ -42,7 +43,9 @@ class PocketPalModule(private val ctx: ReactApplicationContext) : ReactContextBa
         }
         prefs.saveConfig(merge(prefs.loadConfig(), config))
         prefs.enabled = true
-        ContextCompat.startForegroundService(ctx, Intent(ctx, FloatingPetService::class.java))
+        FloatingPetService.starting = true // the service is created asynchronously; report it as on until it has started
+        try { ContextCompat.startForegroundService(ctx, Intent(ctx, FloatingPetService::class.java)) }
+        catch (e: Throwable) { FloatingPetService.starting = false; prefs.enabled = false; throw e }
         p.resolve(null)
     }
 
@@ -55,13 +58,12 @@ class PocketPalModule(private val ctx: ReactApplicationContext) : ReactContextBa
 
     @ReactMethod fun updateOverlay(config: ReadableMap, p: Promise) = guard(p) {
         prefs.saveConfig(merge(prefs.loadConfig(), config))
-        FloatingPetService.instance?.applyConfig()
-        p.resolve(null)
+        onMain(p) { FloatingPetService.instance?.applyConfig(); null }
     }
 
     @ReactMethod fun getStatus(p: Promise) = guard(p) {
         val m = Arguments.createMap()
-        m.putBoolean("overlayRunning", FloatingPetService.instance != null)
+        m.putBoolean("overlayRunning", prefs.enabled && (FloatingPetService.instance != null || FloatingPetService.starting))
         m.putBoolean("overlayPermission", permissions.hasOverlayPermission())
         m.putBoolean("usageAccess", permissions.hasUsageAccess())
         m.putBoolean("notificationsPermission", permissions.hasNotificationPermission())
@@ -70,13 +72,13 @@ class PocketPalModule(private val ctx: ReactApplicationContext) : ReactContextBa
     }
 
     /** Reminder choreography: SCREEN_TIME, WATER, CUSTOM, FOCUS_START, FOCUS_END, SLEEP, COMPLETED. No-op if the overlay is not running. */
-    @ReactMethod fun triggerReminderAnimation(kind: String, p: Promise) = guard(p) {
-        FloatingPetService.instance?.triggerReminder(kind); p.resolve(FloatingPetService.instance != null)
+    @ReactMethod fun triggerReminderAnimation(kind: String, p: Promise) = onMain(p) {
+        FloatingPetService.instance?.triggerReminder(kind); FloatingPetService.instance != null
     }
-    @ReactMethod fun setReminderBubbleVisible(visible: Boolean, p: Promise) = guard(p) { FloatingPetService.instance?.setBubbleVisible(visible); p.resolve(null) }
-    @ReactMethod fun setFocusMode(on: Boolean, p: Promise) = guard(p) { FloatingPetService.instance?.setFocus(on); p.resolve(null) }
+    @ReactMethod fun setReminderBubbleVisible(visible: Boolean, p: Promise) = onMain(p) { FloatingPetService.instance?.setBubbleVisible(visible); null }
+    @ReactMethod fun setFocusMode(on: Boolean, p: Promise) = onMain(p) { FloatingPetService.instance?.setFocus(on); null }
     /** Plays a named demo (swing, hang, crawl, jump, wave, ...) on the running overlay. Resolves false if not running/unsupported. */
-    @ReactMethod fun playOverlayAnimation(name: String, p: Promise) = guard(p) { p.resolve(FloatingPetService.instance?.playAnimation(name) ?: false) }
+    @ReactMethod fun playOverlayAnimation(name: String, p: Promise) = onMain(p) { FloatingPetService.instance?.playAnimation(name) ?: false }
 
     @ReactMethod fun getCharacterReport(characterId: String, p: Promise) = guard(p) {
         p.resolve(CharacterManifestLoader.report(ctx, characterId))
@@ -141,6 +143,11 @@ class PocketPalModule(private val ctx: ReactApplicationContext) : ReactContextBa
         reducedMotion = if (m.hasKey("reducedMotion")) m.getBoolean("reducedMotion") else base.reducedMotion,
         batterySaver = if (m.hasKey("batterySaver")) m.getBoolean("batterySaver") else base.batterySaver,
     )
+
+    /** React methods run on a background thread, but the overlay's windows and simulation belong to the main thread. */
+    private fun onMain(p: Promise, block: () -> Any?) {
+        UiThreadUtil.runOnUiThread { guard(p) { p.resolve(block()) } }
+    }
 
     private inline fun guard(p: Promise, block: () -> Unit) {
         try { block() } catch (e: Throwable) { p.reject("E_POCKETPAL", e.message, e) }

@@ -21,6 +21,8 @@ class FloatingPetService : Service(), OverlayWindowManager.Listener, ScreenState
         const val ACTION_STOP = "com.pocketpal.action.STOP"
         @Volatile var instance: FloatingPetService? = null
             private set
+        /** True between the start request and the service actually starting. */
+        @Volatile var starting = false
     }
 
     private lateinit var prefs: OverlayPrefs
@@ -40,6 +42,7 @@ class FloatingPetService : Service(), OverlayWindowManager.Listener, ScreenState
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        starting = false
         // Must be called promptly after startForegroundService(), on every path.
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
@@ -61,6 +64,7 @@ class FloatingPetService : Service(), OverlayWindowManager.Listener, ScreenState
             return START_NOT_STICKY
         }
 
+        prefs.enabled = true // a stop queued just before this start may have cleared it
         screenReceiver.register(this)
         val showNow = ScreenStateReceiver.isInteractive(this) && !ScreenStateReceiver.isLocked(this)
         ensureOverlay(prefs.loadConfig(), showNow)

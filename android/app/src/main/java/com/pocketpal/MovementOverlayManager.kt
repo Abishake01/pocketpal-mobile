@@ -111,6 +111,7 @@ class MovementOverlayManager(
             override fun onSequence(name: String) = NativeEventBridge.emit("behaviorStarted") { putString("name", name) }
         }
         applyGestureFlags(s); applyAttachment(s, cfg.characterId); s.persona = cfg.characterId
+        if (focusOn) s.setFocus(true)
         sim = s
         val v = MovementCharacterView(context, s, renderer)
         v.alpha = cfg.opacity
@@ -131,7 +132,13 @@ class MovementOverlayManager(
 
     override fun applyConfig(cfg: OverlayConfig) {
         val s = sim ?: return
-        if (cfg.characterId != this.cfg.characterId) { renderer.release(); renderer = RendererFactory.create(context, cfg.characterId); charView?.renderer = renderer; applyAttachment(s, cfg.characterId); s.persona = cfg.characterId; charView?.invalidate() }
+        if (cfg.characterId != this.cfg.characterId) {
+            // Abilities are fixed per simulation, so a new character needs a new one. Position and visibility carry over.
+            val wasVisible = visible
+            destroy()
+            show(cfg, wasVisible)
+            return
+        }
         val modeChanged = CharacterCatalog.modeFromString(cfg.displayMode) != s.settings.mode
         val sizeChanged = cfg.sizeDp != this.cfg.sizeDp
         this.cfg = cfg
@@ -216,12 +223,13 @@ class MovementOverlayManager(
     override fun hideBubble() { handler.post { bubble?.hide(); pendingBubble = null; sim?.bubbleVisible = false } }
 
     private fun repositionBubble(s: CharacterSimulation) { if (bubble?.isVisible == true) bubble?.reposition(s.x, s.y, s.bounds.size, s.bounds.usable) }
-    override fun setFocus(on: Boolean) { sim?.setFocus(on) }
+    private var focusOn = false
+    override fun setFocus(on: Boolean) { focusOn = on; sim?.setFocus(on) }
     override fun playAnimation(name: String): Boolean { val ok = sim?.playDemo(name) ?: false; if (ok) reschedule(); return ok }
 
     override fun destroy() {
         savePosition()
-        bubble?.hide(); bubble = null
+        bubble?.hide(); bubble = null; pendingBubble = null
         stopLoops(); removeWeb()
         charView?.let { try { wm.removeViewImmediate(it) } catch (_: IllegalArgumentException) {} }
         renderer.release()

@@ -32,7 +32,10 @@ object CustomCharacters {
                 val json = JSONObject(context.assets.open("$ROOT/$id/manifest.json").bufferedReader().use { it.readText() })
                 val caps = HashSet<Capability>()
                 val arr = json.optJSONArray("capabilities")
-                if (arr != null) for (i in 0 until arr.length()) runCatching { caps.add(Capability.valueOf(arr.getString(i))) }
+                if (arr != null) for (i in 0 until arr.length()) {
+                    val c = Capability.parse(arr.getString(i))
+                    if (c != null) caps.add(c) else problems.add("$id: unknown capability ${arr.getString(i)}")
+                }
                 if (caps.isEmpty()) caps.addAll(listOf(Capability.CAN_JUMP, Capability.CAN_WALK, Capability.CAN_SLEEP, Capability.CAN_SHOW_REMINDERS))
                 val hand = json.optJSONObject("hand"); val feet = json.optJSONObject("feet")
                 val def = Def(id, json.optString("displayName", id), caps, json,

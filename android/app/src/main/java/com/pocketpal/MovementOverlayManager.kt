@@ -137,6 +137,7 @@ class MovementOverlayManager(
             val wasVisible = visible
             destroy()
             show(cfg, wasVisible)
+            if (!cfg.reducedMotion && cfg.displayMode != "sleep") playAnimation("power") // heroes introduce themselves with their signature move
             return
         }
         val modeChanged = CharacterCatalog.modeFromString(cfg.displayMode) != s.settings.mode

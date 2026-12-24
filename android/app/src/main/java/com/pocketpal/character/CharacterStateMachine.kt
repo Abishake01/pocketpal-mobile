@@ -10,7 +10,9 @@ enum class CharState(val requires: Capability? = null) {
     WALK(Capability.CAN_WALK), SAD, ANGRY, CUTE, SURPRISED, LAUGHING, WINK, DIZZY, SCARED,
     // hero power poses
     FLY(Capability.CAN_FLY), SHOOT(Capability.CAN_SHOOT), THROW(Capability.CAN_THROW), FIGHT(Capability.CAN_FIGHT),
-    SMASH(Capability.CAN_SMASH), CAST(Capability.CAN_CAST), SHRINK(Capability.CAN_SHRINK)
+    SMASH(Capability.CAN_SMASH), CAST(Capability.CAN_CAST), SHRINK(Capability.CAN_SHRINK),
+    /** Signature stance (hammer raised, shield up...) and a sprint. */
+    POWER, RUN(Capability.CAN_WALK)
 }
 
 /**
@@ -26,11 +28,11 @@ class CharacterStateMachine(private val caps: Set<Capability>) {
             CharState.IDLE, CharState.SITTING, CharState.WAVING, CharState.HAPPY, CharState.THINKING, CharState.TIRED,
             CharState.STRETCHING, CharState.DRINKING_WATER, CharState.CELEBRATING, CharState.SLEEPING,
             CharState.SAD, CharState.ANGRY, CharState.CUTE, CharState.SURPRISED, CharState.LAUGHING, CharState.WINK, CharState.DIZZY, CharState.SCARED,
-            CharState.SHOOT, CharState.THROW, CharState.FIGHT, CharState.SMASH, CharState.CAST, CharState.SHRINK,
+            CharState.SHOOT, CharState.THROW, CharState.FIGHT, CharState.SMASH, CharState.CAST, CharState.SHRINK, CharState.POWER,
         )
         private val STARTS = setOf(
             CharState.WEB_SHOOT, CharState.JUMP, CharState.WALL_CRAWL_UP, CharState.WALL_CRAWL_DOWN, CharState.CEILING_CRAWL,
-            CharState.HANG_UPSIDE_DOWN, CharState.HANG_IDLE, CharState.FALL, CharState.WEB_PULL, CharState.WALK, CharState.FLY,
+            CharState.HANG_UPSIDE_DOWN, CharState.HANG_IDLE, CharState.FALL, CharState.WEB_PULL, CharState.WALK, CharState.RUN, CharState.FLY,
         )
         private val S = CharState.values()
         val table: Map<CharState, Set<CharState>> = buildMap {
@@ -55,6 +57,7 @@ class CharacterStateMachine(private val caps: Set<Capability>) {
                 CharState.CEILING_CRAWL, CharState.JUMP, CharState.HANG_UPSIDE_DOWN)
             m(CharState.SUPERHERO_LANDING, *(HUBS + STARTS).toTypedArray())
             m(CharState.WALK, *(HUBS + STARTS).toTypedArray())
+            m(CharState.RUN, *(HUBS + STARTS).toTypedArray())
             // flying heroes come down in a superhero landing
             m(CharState.FLY, *(HUBS + STARTS + CharState.SUPERHERO_LANDING).toTypedArray())
         }

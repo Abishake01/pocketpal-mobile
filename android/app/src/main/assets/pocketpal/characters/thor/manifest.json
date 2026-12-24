@@ -48,7 +48,7 @@
     "fly_2.webp",
     "fly_3.webp"
    ],
-   "fps": 8,
+   "fps": 10,
    "loop": true
   },
   "shoot": {
@@ -271,6 +271,16 @@
    "frames": [
     "scared_0.webp",
     "scared_1.webp"
+   ],
+   "fps": 10,
+   "loop": true
+  },
+  "power": {
+   "frames": [
+    "power_0.webp",
+    "power_1.webp",
+    "power_2.webp",
+    "power_3.webp"
    ],
    "fps": 10,
    "loop": true

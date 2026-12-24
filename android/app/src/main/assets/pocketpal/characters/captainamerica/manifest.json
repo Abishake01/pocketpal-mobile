@@ -274,6 +274,28 @@
    ],
    "fps": 10,
    "loop": true
+  },
+  "run": {
+   "frames": [
+    "run_0.webp",
+    "run_1.webp",
+    "run_2.webp",
+    "run_3.webp",
+    "run_4.webp",
+    "run_5.webp",
+    "run_6.webp",
+    "run_7.webp"
+   ],
+   "fps": 20,
+   "loop": true
+  },
+  "power": {
+   "frames": [
+    "power_0.webp",
+    "power_1.webp"
+   ],
+   "fps": 4,
+   "loop": true
   }
  }
 }

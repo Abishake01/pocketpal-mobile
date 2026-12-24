@@ -90,7 +90,8 @@ class CharacterSimulation(
     /** True while the character is physically travelling (drives the higher frame rate). */
     val isTravelling: Boolean
         get() = physics.motion != Motion.REST || sm.current == CharState.WALL_CRAWL_UP || sm.current == CharState.WALL_CRAWL_DOWN ||
-            sm.current == CharState.CEILING_CRAWL || sm.current == CharState.WEB_PULL
+            sm.current == CharState.CEILING_CRAWL || sm.current == CharState.WEB_PULL ||
+            sm.current == CharState.FLY || sm.current == CharState.RUN || effects.isNotEmpty()
 
     /** Play a named animation/movement on demand (in-app previews, quick actions). Returns false if unsupported here. */
     fun playDemo(name: String): Boolean {
@@ -251,6 +252,7 @@ class CharacterSimulation(
             sm.tryEnter(CharState.SUPERHERO_LANDING); landingUntil = time + 0.7f
             // every superhero landing kicks up a dust ring (bigger for smashers)
             spawn("shockwave", x, y + 0.5f * bounds.size, 0f, 0f, 1.1f, 1, if (Capability.CAN_SMASH in caps) "big" else "small")
+            if (persona == "thor") spawn("thunder", x, y + 0.2f * bounds.size, 0f, 0f, 0.8f, 1, "blue")
         } else if (sm.canEnter(CharState.IDLE)) sm.tryEnter(CharState.IDLE)
     }
 
@@ -382,6 +384,7 @@ class CharacterSimulation(
             hangingFromWeb -> listOf(ReleaseWeb(), Hold(CharState.SITTING, 1.5f))
             Capability.CAN_SWING in caps && physics.motion == Motion.REST && sm.canEnter(CharState.WEB_SHOOT) ->
                 behavior.swingActions(dir, null) + Hold(CharState.IDLE, 0.5f)
+            physics.motion == Motion.REST && behavior.signature() != null -> behavior.signature()!!
             Capability.CAN_JUMP in caps && physics.motion == Motion.REST ->
                 listOf(JumpTo(bounds.clampX(x + dir * bounds.usable.width * 0.4f), y, hover = surface == Surface.FLOATING))
             else -> return

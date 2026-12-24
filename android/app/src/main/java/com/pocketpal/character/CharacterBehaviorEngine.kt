@@ -58,7 +58,7 @@ class CharacterBehaviorEngine(private val s: CharacterSimulation) {
 
     private fun templates(): List<T> = listOf(
         // Signature powers: flight + dive-landing, arrows, repulsors, shields, smashes, combos, portals, shrinking
-        T("hero_power", w(free = 5f), { onGround && powers().isNotEmpty() }) { val l = powers(); l[s.rng.nextInt(l.size)].second },
+        T("hero_power", w(free = 5f), { onGround && powers().isNotEmpty() }) { pickPower() ?: emptyList() },
         // Example sequence 1: Idle → Web shoot → Swing → Wall attach → Wall crawl → Idle
         T("swing_wall_crawl", w(free = 3f, web = 3f), { canSwingHere && has(Capability.CAN_WALL_CRAWL) }) {
             val d = inwardDir()
@@ -127,6 +127,49 @@ class CharacterBehaviorEngine(private val s: CharacterSimulation) {
         a.add(DiveLand()); a.add(Hold(CharState.IDLE, 0.4f)); return a
     }
 
+    /**
+     * The move that makes each Marvel hero recognisable. Starts from anywhere (a hero in mid-air dives down first).
+     * Null for characters without one.
+     */
+    fun signature(): List<Action>? {
+        if (s.persona !in CharacterCatalog.marvelIds) return null
+        val c = s.bounds.center; val left = s.x < (c.left + c.right) / 2f
+        val far = if (left) c.right else c.left; val near = if (left) c.left else c.right
+        fun y(k: Float) = c.top + c.height * k
+        val a = ArrayList<Action>()
+        if (s.surface != Surface.FLOOR) a.add(DiveLand())
+        when (s.persona) {
+            // Mjolnir up, lightning strikes, electric waves roll out; then the hammer pulls him along the top and down the side.
+            "thor" -> a.addAll(storm() + listOf(FlyTo(s.x, y(0.04f), 1.5f), FlyTo(far, y(0.04f), 1.4f), FlyTo(far, y(0.65f), 1.3f), FlyTo(near, y(0.12f), 1.5f), Do(::wave), DiveLand(), Hold(CharState.POWER, 0.6f)))
+            // Suit flight: up, across the top with a repulsor shot, down the side, low along the bottom, up again and land.
+            "ironman" -> a.addAll(listOf(Hold(CharState.POWER, 0.5f), FlyTo(s.x, y(0.1f), 1.5f), FlyTo(far, y(0.1f), 1.4f), Fire("repulsor"), FlyTo(far, y(0.85f), 1.5f), FlyTo(near, y(0.85f), 1.5f), FlyTo((near + far) / 2f, y(0.35f), 1.3f), Hold(CharState.FLY, 0.4f), DiveLand(), Hold(CharState.POWER, 0.6f)))
+            "captainamerica" -> a.addAll(listOf(ShieldRun(), Hold(CharState.POWER, 0.9f)))
+            // Leaps at the screen and punches it, then drops and splits the ground.
+            "hulk", "shehulk" -> a.addAll(listOf(Hold(CharState.ANGRY, 0.7f), JumpTo((c.left + c.right) / 2f, y(0.5f), hover = true), Smash(glass = true), DiveLand(), Smash(), Hold(CharState.ANGRY, 1f)))
+            "captainmarvel", "vision" -> a.addAll(listOf(Hold(CharState.POWER, 0.4f), FlyTo(s.x, y(0.25f), 1.4f), Fire("beam"), FlyTo(far, y(0.1f), 1.7f), FlyTo(near, y(0.4f), 1.7f), DiveLand(), Hold(CharState.POWER, 0.5f)))
+            "doctorstrange" -> a.addAll(listOf(Teleport(far, y(0.15f)), FlyTo((near + far) / 2f, y(0.3f)), Hold(CharState.CAST, 1f), Teleport(near, y(1f)), Hold(CharState.IDLE, 0.4f)))
+            "hawkeye" -> a.addAll(listOf(Fire("arrow"), Fire("arrow"), Hold(CharState.POWER, 0.6f)))
+            "wasp" -> a.addAll(listOf(SetScale(0.35f), FlyTo(far, y(0.4f), 1.4f), FlyTo(near, y(0.2f), 1.4f), SetScale(1f), Fire("sting"), DiveLand()))
+            "antman" -> a.addAll(listOf(SetScale(0.3f), WalkTo(far, 2.2f), SetScale(1f), Combo(1.4f)))
+            // Vibranium suit: soaks up the blows, then lets them out in a purple pulse.
+            "blackpanther" -> a.addAll(listOf(Combo(1.4f), Do { it.spawn("thunder", it.x, it.y + 0.1f * it.bounds.size, 0f, 0f, 0.9f, 1, "purple") }, Hold(CharState.POWER, 0.8f)))
+            else -> a.addAll(powers().filter { it.first != "signature" }.flatMap { it.second }) // Black Widow: combo + flip
+        }
+        return a
+    }
+
+    private fun wave(sim: CharacterSimulation) = sim.spawn("thunder", sim.x, sim.y, 0f, 0f, 0.8f, 1, "blue")
+
+    /** Thor raises Mjolnir: lightning hits it and electric waves spread across the screen. */
+    private fun storm(): List<Action> = listOf(Hold(CharState.POWER, 0.4f), Zap(), Do(::wave), Hold(CharState.POWER, 0.35f), Do(::wave), Hold(CharState.POWER, 0.35f), Zap(), Do(::wave), Hold(CharState.POWER, 0.5f))
+
+    /** Mostly the signature, otherwise one of the other powers. */
+    private fun pickPower(): List<Action>? {
+        val sig = signature()
+        if (sig != null && s.rng.nextFloat() < 0.6f) return sig
+        val l = powers(); return if (l.isEmpty()) sig else l[s.rng.nextInt(l.size)].second
+    }
+
     /** Every power this character has, as ready-to-run action lists (empty for characters without powers). */
     fun powers(): List<Pair<String, List<Action>>> {
         val out = ArrayList<Pair<String, List<Action>>>(); val c = s.bounds.center
@@ -134,7 +177,8 @@ class CharacterBehaviorEngine(private val s: CharacterSimulation) {
         val inward = if (s.x < (c.left + c.right) / 2f) 1f else -1f
         if (has(Capability.CAN_FLY)) out.add("fly_land" to flyLand())
         if (has(Capability.CAN_SHOOT)) out.add("shoot" to listOf(Fire(shootPower()), Hold(CharState.IDLE, 0.3f)))
-        if (has(Capability.CAN_THROW)) out.add("throw" to listOf(Fire(throwPower()), Hold(CharState.IDLE, 0.3f)))
+        if (has(Capability.CAN_THROW)) out.add("throw" to listOf(if (s.persona == "captainamerica") ShieldRun() else Fire(throwPower()), Hold(CharState.POWER, 0.6f)))
+        if (s.persona == "thor") out.add("storm" to storm())
         if (has(Capability.CAN_FIGHT)) out.add("fight" to (listOf<Action>(Combo(2.0f)) + (if (has(Capability.CAN_JUMP)) listOf(Flip(inward * c.width * 0.25f)) else emptyList()) + Hold(CharState.IDLE, 0.4f)))
         if (has(Capability.CAN_SMASH) && has(Capability.CAN_JUMP)) out.add("smash" to listOf(JumpTo(far, c.bottom, hopMul = 2.4f), Smash(), Hold(CharState.ANGRY, 1.0f)))
         if (has(Capability.CAN_CAST)) out.add("portal" to listOf(Teleport(rx(), c.top + c.height * (0.2f + 0.6f * s.rng.nextFloat())), Hold(CharState.IDLE, 0.6f)))
@@ -153,9 +197,11 @@ class CharacterBehaviorEngine(private val s: CharacterSimulation) {
         if (sim.hangingFromWeb) acts.add(ReleaseWeb())
         else if (sim.surface != Surface.FLOOR && Capability.CAN_JUMP in sim.caps) acts.add(JumpTo(sim.x, b.bottom))
         acts.add(WalkTo(target)); acts.add(Say(SpeechKind.HELLO)); acts.add(Hold(CharState.WAVING, 1.4f))
-        if (sim.rng.nextFloat() < 0.4f) acts.add(Hold(pleasant[sim.rng.nextInt(pleasant.size)], 1.8f))
-        // heroes now and then show off a power at the end of a walk
-        val pw = powers(); if (pw.isNotEmpty() && sim.rng.nextFloat() < 0.45f && sim.surface == Surface.FLOOR) acts.addAll(pw[sim.rng.nextInt(pw.size)].second)
+        if (sim.persona == "hulk") acts.add(Hold(CharState.ANGRY, 1f)) // never in a sweet mood
+        else if (sim.rng.nextFloat() < 0.4f) acts.add(Hold(pleasant[sim.rng.nextInt(pleasant.size)], 1.8f))
+        // heroes show off a power at the end of a walk: nearly always while roaming, now and then in "walk & say hi".
+        // Built when reached, because its flight path depends on where the walk ended.
+        if (powers().isNotEmpty() && sim.rng.nextFloat() < (if (sim.settings.mode == DisplayMode.FREE_ROAMING) 0.85f else 0.3f)) acts.add(Then { pickPower() ?: emptyList() })
         acts
     }))
 
@@ -195,10 +241,12 @@ class CharacterBehaviorEngine(private val s: CharacterSimulation) {
                          else s.bounds.clampX(s.x + d * s.bounds.usable.width * 0.35f)
                 Sequence("demo_jump", listOf(JumpTo(tx, s.y, hover = s.surface == Surface.FLOATING, edge = onWall)))
             } else null
+            "power" -> signature()?.let { Sequence("demo_power", it) }
+            "storm" -> if (s.persona == "thor") Sequence("demo_storm", storm()) else null
             "fly" -> if (has(Capability.CAN_FLY) && onGround) Sequence("demo_fly", flyLand()) else null
             "land" -> if (has(Capability.CAN_FLY)) { val c = s.bounds.center; Sequence("demo_land", listOf(FlyTo(s.x, c.top + c.height * 0.12f, 1.4f), Hold(CharState.FLY, 0.5f), DiveLand(), Hold(CharState.IDLE, 0.4f))) } else if (s.persona in CharacterCatalog.marvelIds) { val c = s.bounds.center; Sequence("demo_land", listOf(JumpTo(s.x, c.top + c.height * 0.25f, hopMul = 3f), DiveLand(), Hold(CharState.IDLE, 0.4f))) } else null
             "shoot" -> if (has(Capability.CAN_SHOOT)) Sequence("demo_shoot", listOf(Fire(shootPower()), Hold(CharState.IDLE, 0.3f))) else null
-            "throw" -> if (has(Capability.CAN_THROW)) Sequence("demo_throw", listOf(Fire(throwPower()), Hold(CharState.IDLE, 0.3f))) else null
+            "throw" -> powers().firstOrNull { it.first == "throw" }?.let { Sequence("demo_throw", it.second) }
             "fight" -> powers().firstOrNull { it.first == "fight" }?.let { Sequence("demo_fight", it.second) }
             "smash" -> powers().firstOrNull { it.first == "smash" }?.let { Sequence("demo_smash", it.second) }
             "cast" -> powers().firstOrNull { it.first == "portal" }?.let { Sequence("demo_cast", it.second) }

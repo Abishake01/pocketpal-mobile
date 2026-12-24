@@ -91,6 +91,11 @@ object Greetings {
     )
     private var last = ""
     private fun pick(l: List<String>): String { val o = l.filter { it != last }.ifEmpty { l }; return o.random().also { last = it } }
-    fun hello(character: String) = pick(hello[if (character == "spiderman") "superhero" else "friendly"]!!)
-    fun tap(character: String) = pick(tap[if (character == "spiderman") "superhero" else "friendly"]!!)
+    /** Marvel heroes say hi in their own voice. */
+    private val heroHello = mapOf(
+        "hulk" to listOf("HULK SAY HI!", "HULK HERE!", "GRRR... hi."), "thor" to listOf("Greetings, friend!", "The storm is here!"),
+        "ironman" to listOf("Suit's online. Hi!", "Nice landing, right?"), "captainamerica" to listOf("Reporting in!", "Ready when you are."),
+    )
+    fun hello(character: String) = pick(heroHello[character] ?: hello[if (character == "spiderman") "superhero" else "friendly"]!!)
+    fun tap(character: String) = pick(heroHello[character] ?: tap[if (character == "spiderman") "superhero" else "friendly"]!!)
 }

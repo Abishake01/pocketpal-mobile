@@ -72,8 +72,9 @@ export default function CompanionsScreen() {
     await apply({activeCharacterId: id, displayMode: s || c.group === 'marvel' ? 'free_roaming' : 'patrol'});
   };
 
-  const powerList = POWER_TRY.filter(([cap]) => marvel && character.capabilities.includes(cap)).map(([, id, label]) => [id, label] as [string, string]);
-  const tryList = [...TRY, ...(swings ? HERO_TRY : []), ...powerList];
+  const powerList: [string, string][] = marvel ? [['power', '★ Signature move'], ...(character.id === 'thor' ? [['storm', 'Lightning storm'] as [string, string]] : []),
+    ...POWER_TRY.filter(([cap]) => character.capabilities.includes(cap)).map(([, id, label]) => [id, label] as [string, string])] : [];
+  const tryList = [...powerList, ...TRY, ...(swings ? HERO_TRY : [])];
 
   return (
     <View style={{flex: 1, backgroundColor: colors.bg}}>

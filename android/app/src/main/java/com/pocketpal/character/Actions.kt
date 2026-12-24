@@ -300,7 +300,7 @@ class Say(private val kind: SpeechKind) : Action("say:$kind") {
 /** Repulsor / jet / cosmic flight to a screen point (FLY state). Eases out near the target; never leaves the usable area. */
 class FlyTo(private val tx: Float, private val ty: Float, private val speedMul: Float = 1f) : Action("flyTo") {
     override val interruptible get() = false
-    private var skip = false
+    private var skip = false; private var puff = 0f
     override fun start(s: CharacterSimulation) {
         if (Capability.CAN_FLY !in s.caps) { skip = true; return }
         s.hangingFromWeb = false; s.surface = Surface.AIR; s.physics.rest(s.x, s.y)
@@ -316,6 +316,8 @@ class FlyTo(private val tx: Float, private val ty: Float, private val speedMul: 
         if (dist <= maxOf(step, 2f)) { s.physics.rest(gx, gy); return true }
         if (abs(dx) > s.bounds.size * 0.2f) s.facing = if (dx > 0) 1 else -1
         s.physics.rest(s.x + dx / dist * step, s.y + dy / dist * step)
+        puff += dt
+        if (puff >= (if (s.persona == "ironman") 0.02f else 0.05f)) { puff = 0f; trail(s, dx / dist, dy / dist) }
         return false
     }
 }
@@ -386,15 +388,63 @@ class Flip(private val dx: Float) : Action("flip") {
     }
 }
 
-/** Ground-pound: SMASH pose with a big shockwave at the feet. */
-class Smash : Action("smash") {
-    private var t = 0f; private var skip = false
-    override fun start(s: CharacterSimulation) {
-        if (!s.enter(CharState.SMASH)) { skip = true; return }
-        val sz = s.bounds.size
-        s.spawn("shockwave", s.x, s.y + 0.5f * sz, 0f, 0f, 0.9f, 1, "big"); s.spawn("impact", s.x + s.facing * 0.3f * sz, s.y + 0.45f * sz, 0f, 0f, 0.4f, s.facing)
+/** What a flying hero leaves behind: suit jets under the boots, Mjolnir's sparks, or a coloured glow. */
+private fun trail(s: CharacterSimulation, ux: Float, uy: Float) {
+    val sz = s.bounds.size
+    when (s.persona) {
+        "ironman" -> s.spawn("jet", s.x, s.y + 0.4f * sz, s.x - ux * 0.35f * sz, s.y + 0.4f * sz + (0.45f - uy * 0.3f) * sz, if (uy > 0.5f) 0.1f else 0.32f, s.facing)
+        "thor" -> s.spawn("spark", s.x + s.facing * 0.2f * sz, s.y - 0.1f * sz, s.x - ux * 0.6f * sz, s.y - uy * 0.6f * sz, 0.35f, s.facing)
+        else -> s.spawn("trail", s.x - ux * 0.3f * sz, s.y - uy * 0.3f * sz, 0f, 0f, 0.45f, s.facing, s.persona)
     }
-    override fun update(s: CharacterSimulation, dt: Float): Boolean { if (skip) return true; t += dt; return t >= 0.9f }
+}
+
+/** Ground-pound: SMASH pose. [glass] = punching the screen itself in mid-air (cracks spread all round); otherwise the floor splits upwards. */
+class Smash(private val glass: Boolean = false) : Action("smash") {
+    private var t = 0f; private var hits = 0; private var skip = false
+    override fun start(s: CharacterSimulation) { if (!s.enter(CharState.SMASH)) skip = true }
+    override fun update(s: CharacterSimulation, dt: Float): Boolean {
+        if (skip) return true
+        t += dt
+        if (hits < 2 && t >= 0.2f + hits * 0.45f) {
+            val sz = s.bounds.size; val cy = if (glass) s.y else s.y + 0.5f * sz
+            if (hits == 0) s.spawn("crack", s.x, cy, 0f, 0f, 2.8f, 1, if (glass) "glass" else "floor")
+            if (glass) s.spawn("impact", s.x + s.facing * 0.3f * sz, s.y - 0.1f * sz, 0f, 0f, 0.4f, s.facing) else s.spawn("shockwave", s.x, cy, 0f, 0f, 0.9f, 1, "big")
+            hits++
+        }
+        return t >= 1.1f
+    }
+}
+
+/** Runs [block] once, instantly (used to spawn effects between steps). */
+class Do(private val block: (CharacterSimulation) -> Unit) : Action("do") {
+    override fun update(s: CharacterSimulation, dt: Float): Boolean { block(s); return true }
+}
+
+/** Captain America: throws the shield at the far wall, sprints after it, and catches it on the rebound. */
+class ShieldRun : Action("shieldRun") {
+    private var t = 0f; private var phase = 0; private var skip = false
+    private var x0 = 0f; private var catchX = 0f; private var wallX = 0f; private var wallY = 0f
+    override fun start(s: CharacterSimulation) {
+        if (s.surface != Surface.FLOOR || Capability.CAN_THROW !in s.caps) { skip = true; return }
+        val c = s.bounds.center; val u = s.bounds.usable
+        s.facing = if (s.x < (c.left + c.right) / 2f) 1 else -1
+        if (!s.enter(CharState.THROW)) { skip = true; return }
+        x0 = s.x; catchX = s.bounds.clampX(s.x + s.facing * c.width * 0.5f)
+        wallX = if (s.facing > 0) u.right - 0.12f * s.bounds.size else u.left + 0.12f * s.bounds.size
+        wallY = (s.y - u.height * 0.22f).coerceAtLeast(u.top + s.bounds.size)
+    }
+    override fun update(s: CharacterSimulation, dt: Float): Boolean {
+        if (skip) return true
+        t += dt
+        val sz = s.bounds.size; val hy = s.y + 0.05f * sz
+        if (phase == 0 && t >= THROW) { phase = 1; s.spawn("disc", s.x + s.facing * 0.3f * sz, s.y - 0.1f * sz, wallX, wallY, OUT, s.facing); s.enter(CharState.RUN) }
+        if (phase == 1 && t >= THROW + OUT) { phase = 2; s.spawn("impact", wallX, wallY, 0f, 0f, 0.4f, s.facing); s.spawn("disc", wallX, wallY, catchX + s.facing * 0.2f * sz, hy, BACK, -s.facing) }
+        if (phase >= 1) s.physics.rest(x0 + (catchX - x0) * ((t - THROW) / (OUT + BACK)).coerceIn(0f, 1f), s.y)
+        if (t < THROW + OUT + BACK) return false
+        s.spawn("impact", catchX + s.facing * 0.2f * sz, hy, 0f, 0f, 0.3f, s.facing)
+        return true
+    }
+    private companion object { const val THROW = 0.4f; const val OUT = 0.6f; const val BACK = 0.7f }
 }
 
 /** Mystic portal teleport: a circle opens, the character shrinks into it, reappears from a second one. */

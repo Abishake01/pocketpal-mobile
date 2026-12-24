@@ -173,6 +173,46 @@ fun main() {
     check(CharacterCatalog.usesMovementEngine("spiderman"), "spiderman uses the movement engine")
     check(CharacterCatalog.modeFromString("bubble") == DisplayMode.FLOATING && CharacterCatalog.modeFromString("walking") == DisplayMode.WALL_CRAWLER, "legacy mode mapping")
 
+    println("== 11. Marvel heroes: abilities, signature moves, never a web")
+    check(Capability.parse("FLY") == Capability.CAN_FLY && Capability.parse("CAN_FLY") == Capability.CAN_FLY && Capability.parse("NOPE") == null, "manifest capability spelling")
+    for (id in CharacterCatalog.marvelIds) {
+        val caps = CharacterCatalog.capabilities(id)
+        check(Capability.CAN_SWING !in caps && Capability.CAN_WALL_CRAWL !in caps, "$id must not have Spider-Man's web")
+        // the signature move on its own, from the floor and from mid-air
+        for (air in listOf(false, true)) {
+            val sim = CharacterSimulation(caps, bounds(), settings(f = Frequency.MANUAL), 3); sim.persona = id; sim.settings.reducedMotion = true
+            sim.physics.rest(300f, if (air) 900f else sim.bounds.center.bottom); sim.surface = if (air) Surface.FLOATING else Surface.FLOOR
+            check(sim.playDemo("power"), "$id has no signature move")
+            val fx = HashSet<String>(); var minY = sim.y; var minX = sim.x; var maxX = sim.x; val seen = HashSet<CharState>()
+            var t = 0f; var px = sim.x; var py = sim.y; var done = -1f; var maxStep = 0f
+            while (t < 25f) {
+                sim.step(1f / 60f); t += 1f / 60f; seen += sim.state; sim.effects.forEach { fx += it.kind }
+                minY = min(minY, sim.y); minX = min(minX, sim.x); maxX = max(maxX, sim.x)
+                if (id != "doctorstrange") maxStep = max(maxStep, hypot(sim.x - px, sim.y - py)); px = sim.x; py = sim.y
+                if (done < 0f && sim.sequenceName == null) done = t
+            }
+            check(done > 0f, "$id signature never finished"); check(sim.sm.refused == 0, "$id refused ${sim.sm.log}")
+            check(sim.surface == Surface.FLOOR && abs(sim.y - sim.bounds.center.bottom) < 2f, "$id should end on the floor, is ${sim.surface}")
+            check(sim.scale == 1f && sim.effects.isEmpty() && !sim.needsFrames, "$id leaves something running"); check(maxStep < 130f, "$id jumped ${maxStep}px in a frame")
+            check(sim.web == null && seen.none { it.name.startsWith("WEB") }, "$id used a web")
+            if (!air) println("  $id ${"%.1f".format(done)}s fx=${fx.sorted()} states=${seen.map { it.name }.sorted()}")
+            val c = sim.bounds.center; val span = (maxX - minX) / c.width; val top = (minY - c.top) / c.height
+            when (id) {
+                "thor" -> check("thunder" in fx && "lightning" in fx && "spark" in fx && top < 0.1f && span > 0.6f, "thor should storm and fly top + side: $fx top=$top span=$span")
+                "ironman" -> check("jet" in fx && "repulsor" in fx && top < 0.15f && span > 0.6f, "ironman should fly around: $fx top=$top span=$span")
+                "hulk" -> check("crack" in fx && "shockwave" in fx && CharState.ANGRY in seen, "hulk should crack the screen: $fx")
+                "captainamerica" -> check("disc" in fx && CharState.RUN in seen && (air || span > 0.4f), "cap should run after the shield: $fx span=$span")
+            }
+        }
+        // ten minutes of roaming: walks, says hi, and uses powers
+        val sim = CharacterSimulation(caps, bounds(), settings(f = Frequency.NORMAL), 7); sim.persona = id; val rec = Rec(); sim.listener = rec
+        var used = 0; var prev = CharState.IDLE; val walk = HashSet<CharState>()
+        var t = 0f
+        while (t < 600f) { sim.step(1f / 60f); t += 1f / 60f; walk += sim.state; if (sim.state != prev && sim.state in setOf(CharState.FLY, CharState.SMASH, CharState.THROW, CharState.SHOOT, CharState.FIGHT, CharState.CAST, CharState.SHRINK)) used++; prev = sim.state }
+        check(CharState.WALK in walk && rec.speech > 5, "$id should still walk and say hi"); check(used >= 10, "$id used powers only $used times in 10 min")
+        check(sim.sm.refused == 0, "$id roaming refused ${sim.sm.log.take(3)}"); check(sim.web == null, "$id web")
+    }
+
     println(if (failures == 0) "ALL CHECKS PASSED" else "$failures FAILURES")
     kotlin.system.exitProcess(if (failures == 0) 0 else 1)
 }

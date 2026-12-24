@@ -56,6 +56,7 @@ class SpriteRenderer(private val context: Context, private val def: CustomCharac
         CharState.WALK -> "walk"; CharState.SAD -> "sad"; CharState.ANGRY -> "angry"; CharState.CUTE -> "cute"; CharState.SURPRISED -> "surprised"
         CharState.LAUGHING -> "laughing"; CharState.WINK -> "wink"; CharState.DIZZY -> "dizzy"; CharState.SCARED -> "scared"
         CharState.FLY -> "fly"; CharState.SHOOT -> "shoot"; CharState.THROW -> "throw"; CharState.FIGHT -> "fight"; CharState.SMASH -> "smash"; CharState.CAST -> "cast"; CharState.SHRINK -> "shrink"
+        CharState.POWER -> "power"; CharState.RUN -> "run"
     }
 
     private fun bitmap(file: String): Bitmap? = cache.getOrPut(file) {
@@ -71,11 +72,13 @@ class SpriteRenderer(private val context: Context, private val def: CustomCharac
     /** Returns the bitmap to show and whether it came from a dedicated animation for this state. */
     private fun pick(s: CharState, t: Float): Pair<Bitmap?, Boolean> {
         val own = anims[keyFor(s)]
-        val a = own ?: anims["idle"]
+        // characters without their own signature / sprint art borrow the closest animation
+        val near = when (s) { CharState.POWER -> anims["celebrating"]; CharState.RUN -> anims["walk"]; else -> null }
+        val a = own ?: near ?: anims["idle"]
         if (a != null) {
             val n = a.frames.size
             val i = if (n == 1) 0 else if (a.loop) ((t * a.fps).toInt() % n) else minOf(n - 1, (t * a.fps).toInt() % (n * 4))
-            return bitmap(a.frames[i]) to (own != null)
+            return bitmap(a.frames[i]) to (own != null || near != null)
         }
         return single?.let { bitmap(it) } to false
     }

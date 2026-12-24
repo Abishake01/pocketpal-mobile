@@ -4,7 +4,12 @@ package com.pocketpal.character
 enum class Capability {
     CAN_WALK, CAN_JUMP, CAN_SWING, CAN_HANG, CAN_WALL_CRAWL, CAN_FLY, CAN_TELEPORT, CAN_SLEEP, CAN_SHOW_REMINDERS,
     // hero powers
-    CAN_FIGHT, CAN_SHOOT, CAN_THROW, CAN_SMASH, CAN_CAST, CAN_SHRINK
+    CAN_FIGHT, CAN_SHOOT, CAN_THROW, CAN_SMASH, CAN_CAST, CAN_SHRINK;
+
+    companion object {
+        /** Manifest spelling: both "CAN_FLY" and the short "FLY" are accepted. Null if unknown. */
+        fun parse(name: String): Capability? = values().firstOrNull { it.name == name || it.name == "CAN_$name" }
+    }
 }
 
 /** PATROL: strolls back and forth along the bottom of the screen, stopping at each end to say hi. */
